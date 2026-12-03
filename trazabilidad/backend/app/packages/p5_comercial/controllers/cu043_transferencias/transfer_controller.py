@@ -2,7 +2,7 @@
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.controllers.shared import (
@@ -18,11 +18,14 @@ from app.packages.p5_comercial.controllers.cu028_historial_consumidor.consumer_h
     _resolve_cliente,
 )
 from app.packages.p5_comercial.controllers.cu043_transferencias import transfer_service as reglas
+from app.packages.p5_comercial.models.cu025_ventas.venta import Venta, VentaDetalle
+from app.packages.p5_comercial.models.cu026_asignacion_unidades_venta.venta_unidad import VentaUnidad
 from app.packages.p5_comercial.models.cu043_transferencias.transferencia import (
     PropietarioUnidad, TransferenciaPropiedad,
 )
 from app.packages.p5_comercial.views.cu043_transferencias.transfer_views import (
-    AceptarTransferenciaRequest, CreateTransferenciaRequest, PropietarioListResponse, PropietarioResponse,
+    AceptarTransferenciaRequest, CreateTransferenciaRequest, DispositivoPropio, DispositivoPropioListResponse,
+    PropietarioListResponse, PropietarioResponse,
     TransferenciaListResponse, TransferenciaPrevia, TransferenciaResponse,
 )
 from app.services.record_notarization_service import BASE_EVENTO_TRANSFERENCIA, notarizar_registro
@@ -331,6 +334,48 @@ def listar_transferencias(
         .offset(skip).limit(limit)
     ).scalars().all()
     return TransferenciaListResponse(total=total, items=[_respuesta(ctx, t) for t in filas])
+
+
+@router.get("/my-devices", response_model=DispositivoPropioListResponse)
+def mis_dispositivos(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(_requires_consumidor),
+):
+    """Unidades que el consumidor posee hoy y puede transferir.
+
+    Sale del dueño actual (fila abierta de `propietariounidad`, o la venta si aún no tiene fila), no del
+    historial de compras: tras una transferencia la compra original sigue figurando al primer comprador.
+    """
+    ctx = _Contexto(db, current_user)
+    yo = ctx.cliente().idactor
+    fila_abierta = exists().where(PropietarioUnidad.idunidad == UnidadProducto.idunidad, PropietarioUnidad.hasta.is_(None))
+    por_fila = select(PropietarioUnidad.idunidad).where(
+        PropietarioUnidad.idtenant == ctx.tenant_id, PropietarioUnidad.idcliente == yo, PropietarioUnidad.hasta.is_(None)
+    )
+    por_venta = (
+        select(VentaUnidad.idunidad)
+        .join(VentaDetalle, VentaDetalle.idventadetalle == VentaUnidad.idventadetalle)
+        .join(Venta, Venta.idventa == VentaDetalle.idventa)
+        .join(UnidadProducto, UnidadProducto.idunidad == VentaUnidad.idunidad)
+        .where(Venta.idtenant == ctx.tenant_id, Venta.idcliente == yo, ~fila_abierta)
+    )
+    pendiente = exists().where(
+        TransferenciaPropiedad.idunidad == UnidadProducto.idunidad, TransferenciaPropiedad.estado == "pendiente"
+    )
+    filas = db.execute(
+        select(UnidadProducto, pendiente.label("pendiente"))
+        .where(
+            UnidadProducto.idtenant == ctx.tenant_id, UnidadProducto.estado == "vendido",
+            or_(UnidadProducto.idunidad.in_(por_fila), UnidadProducto.idunidad.in_(por_venta)),
+        )
+        .order_by(UnidadProducto.idunidad.desc())
+    ).all()
+    items = [
+        DispositivoPropio(idunidad=u.idunidad, numeroserie=u.numeroserie, uuidpublico=u.uuidpublico,
+                          modelo=_info_unidad(db, u.idunidad)[1], transferencia_pendiente=bool(pend))
+        for u, pend in filas
+    ]
+    return DispositivoPropioListResponse(total=len(items), items=items)
 
 
 @router.get("/{idtransferencia}", response_model=TransferenciaResponse)

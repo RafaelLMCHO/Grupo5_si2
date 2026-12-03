@@ -121,6 +121,8 @@ class ApiConfig {
   static String get shipments => '$baseUrl/shipments';
   static String get purchases => '$baseUrl/purchases';
   static String get consumerHistory => '$baseUrl/consumer/history';
+  static String get repairsMine => '$baseUrl/repairs/mine';
+  static String get transfers => '$baseUrl/transfers';
   static String get billingNotifications => '$baseUrl/billing/notifications';
   static String get actors => '$baseUrl/actors';
   static String get tenantCatalog => '$baseUrl/tenant-catalog';

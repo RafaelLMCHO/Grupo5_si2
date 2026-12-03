@@ -13,7 +13,8 @@
 - [x] **Repechaje P08 CU-042 web:** pantalla `/scorecard` con semáforo, desglose y tendencia (build OK).
 - [x] **Repechaje P09 CU-043 backend:** API de transferencias y historial de propietarios (364 tests verdes).
 - [x] **Repechaje P10 CU-043 web:** pantalla `/transfers` e historial de propietarios (build OK).
-- [ ] **Siguiente — Repechaje P11:** móvil Flutter (CU-041 y CU-043).
+- [x] **Repechaje P11 móvil:** reparaciones y transferencias del consumidor (flutter analyze limpio, 365 tests verdes).
+- [ ] **Siguiente — Repechaje P12:** integración y documentación viva.
 - [x] **Repechaje P06 CU-041 web:** pantalla web CU-041 (ruta /repairs) y etiqueta en la línea de tiempo (build OK).
 - [x] **Repechaje P05 CU-041 backend:** API CU-041, anclaje best-effort (ADR-018) y línea de tiempo (324 tests verdes).
 - [x] **Repechaje P04 CU-044 web:** pantalla web CU-044 y alerta en verificación pública (build OK).

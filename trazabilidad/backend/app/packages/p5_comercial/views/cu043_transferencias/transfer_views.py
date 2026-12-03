@@ -70,3 +70,16 @@ class PropietarioListResponse(BaseModel):
     idunidad: int
     total: int
     items: List[PropietarioResponse]
+
+
+class DispositivoPropio(BaseModel):
+    idunidad: int
+    numeroserie: str
+    uuidpublico: Optional[str] = None
+    modelo: Optional[str] = None
+    transferencia_pendiente: bool = False
+
+
+class DispositivoPropioListResponse(BaseModel):
+    total: int
+    items: List[DispositivoPropio]

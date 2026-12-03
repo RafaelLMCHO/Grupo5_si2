@@ -8,6 +8,23 @@
 
 ---
 
+## 00. REPECHAJE — P11 Móvil Flutter (CU-041 y CU-043)
+
+### Qué se hizo
+- **CU-041 "Mis reparaciones"** (`models/repair_model.dart`, `controllers/repair_service.dart|repair_controller.dart`, `views/repairs_view.dart`): lista desde `GET /repairs/mine` con chips de color por estado, código, equipo (modelo y serie) y fechas; detalle con indicador de pasos (o aviso si fue rechazada), falla, diagnóstico, repuestos, costo o "Cubierta por garantía", fechas y `txhash` abreviado con Copiar. Pull-to-refresh y estados cargando/vacío/error en español. El detalle sale del propio listado (`/repairs/{id}` no admite al Consumidor y `/mine` ya trae los repuestos).
+- **CU-043 "Transferir mi dispositivo"** (`models/transfer_model.dart`, `controllers/transfer_service.dart|transfer_controller.dart`, `views/transfers_view.dart`): pestaña **Mis transferencias** (elegir uno de mis dispositivos → `POST /transfers` → diálogo con el código grande, Copiar, **Compartir** con `share_plus` y vencimiento; lista con estado; Cancelar si está pendiente) y pestaña **Recibir** (ingresar código → vista previa → Aceptar con confirmación o Rechazar; errores del backend en español).
+- **Dashboard:** dos tarjetas nuevas visibles **solo si `esConsumidor`**; las existentes no cambian. Rutas en `core/api_config.dart`.
+- **Backend (endpoint aditivo):** `GET /api/v1/transfers/my-devices` (solo Consumidor) devuelve las unidades que el consumidor posee hoy (fila abierta de `propietariounidad` o, si falta, la venta) con `transferencia_pendiente`. La tarea pedía usar la fuente de "Mis compras" (CU-028), pero esa se arma por `Venta.idcliente` y tras una transferencia seguiría mostrando el equipo al primer comprador y nunca al nuevo dueño; por eso se agregó este endpoint (+1 test).
+- Sin dependencias nuevas.
+
+### Pruebas
+- `flutter analyze`: **No issues found**. El proyecto móvil no tiene carpeta `test/`, así que no se agregaron tests de modelo (no hay estilo vigente que seguir).
+- Suite backend: **365 passed**.
+- **Contrato:** verificado con los tests de la API (P05 `/repairs/mine`, P09 `/transfers*` y `/my-devices`), no con `curl`: la base local no tiene un consumidor demo ligado a un cliente con unidades (se creará con la carga de datos de demo posterior; no se inventó un seed). **No se probó la app en un emulador/dispositivo.**
+- No se incluyeron `generated_plugin_registrant.*` ni `generated_plugins.cmake` en el commit.
+
+---
+
 ## 00. REPECHAJE — P10 CU-043 web (transferencias)
 
 ### Qué se hizo

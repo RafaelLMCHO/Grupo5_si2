@@ -387,3 +387,22 @@ def test_aislamiento_entre_empresas(client, db_session, setup_test_data, escena)
     assert client.get(f"/api/v1/units/{e['unidades'][0].idunidad}/owners", headers=g2).status_code == 404
     assert _iniciar(client, g2, e["unidades"][0]).status_code == 404
 
+
+
+def test_mis_dispositivos_sigue_al_dueno_actual(client, db_session, escena):
+    e = escena
+    de_a = client.get(f"{URL}/my-devices", headers=e["ha"]).json()
+    assert de_a["total"] == 2 and {i["idunidad"] for i in de_a["items"]} == {u.idunidad for u in e["unidades"]}
+    assert all(i["modelo"] and not i["transferencia_pendiente"] for i in de_a["items"])
+    assert client.get(f"{URL}/my-devices", headers=e["hb"]).json()["total"] == 0
+
+    t = _iniciar(client, e["ha"], e["unidades"][0]).json()
+    pend = {i["idunidad"]: i["transferencia_pendiente"] for i in client.get(f"{URL}/my-devices", headers=e["ha"]).json()["items"]}
+    assert pend[e["unidades"][0].idunidad] is True and pend[e["unidades"][1].idunidad] is False
+
+    assert _aceptar(client, e["hb"], t["codigo"]).status_code == 200
+    # tras aceptar, el equipo pasa a B y deja de figurar en A
+    assert [i["idunidad"] for i in client.get(f"{URL}/my-devices", headers=e["hb"]).json()["items"]] == [e["unidades"][0].idunidad]
+    assert [i["idunidad"] for i in client.get(f"{URL}/my-devices", headers=e["ha"]).json()["items"]] == [e["unidades"][1].idunidad]
+    # solo el Consumidor lo usa
+    assert client.get(f"{URL}/my-devices", headers=e["gestor"]).status_code == 403

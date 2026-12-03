@@ -8,6 +8,8 @@ import '../controllers/purchase_controller.dart';
 import '../controllers/trace_controller.dart';
 import '../controllers/alert_controller.dart';
 import '../controllers/consumer_history_controller.dart';
+import '../controllers/repair_controller.dart';
+import '../controllers/transfer_controller.dart';
 import '../controllers/billing_notification_controller.dart';
 import 'login_view.dart';
 import 'notifications_view.dart';
@@ -19,6 +21,8 @@ import 'alerts_view.dart';
 import 'shipment_list_view.dart';
 import 'purchase_list_view.dart';
 import 'consumer_history_view.dart';
+import 'repairs_view.dart';
+import 'transfers_view.dart';
 import 'billing_notifications_view.dart';
 import '../controllers/ai_assistant_controller.dart';
 import 'widgets/voice_assistant_sheet.dart';
@@ -46,6 +50,8 @@ class _DashboardViewState extends State<DashboardView> {
   late final TransportController _transportController;
   late final PurchaseController _purchaseController;
   late final ConsumerHistoryController _consumerHistoryController;
+  late final RepairController _repairController;
+  late final TransferController _transferController;
   late final BillingNotificationController _billingNotificationController;
   late final AiAssistantController _aiController;
   late final RecommendationController _recommendationController;
@@ -66,6 +72,8 @@ class _DashboardViewState extends State<DashboardView> {
     _purchaseController.loadPurchases();
     _consumerHistoryController = ConsumerHistoryController();
     _consumerHistoryController.loadHistory();
+    _repairController = RepairController();
+    _transferController = TransferController();
     _billingNotificationController = BillingNotificationController();
     _billingNotificationController.loadNotifications();
     _analyticsController = AnalyticsController();
@@ -1168,6 +1176,100 @@ class _DashboardViewState extends State<DashboardView> {
               ),
             ),
             const SizedBox(height: 12),
+
+            // Mis Reparaciones (CU-041) (solo Consumidor)
+            if (esConsumidor) ...[
+              Card(
+                color: const Color(0xFF1E293B),
+                elevation: 4,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: const BorderSide(color: Color(0xFF38BDF8), width: 1.2),
+                ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => RepairsView(controller: _repairController)),
+                    ).then((_) => _repairController.loadRepairs());
+                  },
+                  child: const Padding(
+                    padding: EdgeInsets.all(18.0),
+                    child: Row(
+                      children: [
+                        Icon(Icons.build_circle_rounded, size: 30, color: Color(0xFF38BDF8)),
+                        SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Mis Reparaciones (CU-041)',
+                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                              ),
+                              SizedBox(height: 4),
+                              Text(
+                                'Estado de tus equipos en servicio técnico',
+                                style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.arrow_forward_ios_rounded, size: 18, color: Color(0xFF38BDF8)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+
+            // Transferir mi dispositivo (CU-043) (solo Consumidor)
+            if (esConsumidor) ...[
+              Card(
+                color: const Color(0xFF1E293B),
+                elevation: 4,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: const BorderSide(color: Color(0xFFA78BFA), width: 1.2),
+                ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => TransfersView(controller: _transferController)),
+                    ).then((_) => _transferController.load());
+                  },
+                  child: const Padding(
+                    padding: EdgeInsets.all(18.0),
+                    child: Row(
+                      children: [
+                        Icon(Icons.swap_horiz_rounded, size: 30, color: Color(0xFFA78BFA)),
+                        SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Transferir mi dispositivo (CU-043)',
+                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                              ),
+                              SizedBox(height: 4),
+                              Text(
+                                'Cede un equipo con un código o recibe uno',
+                                style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.arrow_forward_ios_rounded, size: 18, color: Color(0xFFA78BFA)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
 
             // Tarjeta CU-040: Notificaciones de suscripción y facturación
             Card(
