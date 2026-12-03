@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional, List
 from pydantic import BaseModel
 
@@ -41,6 +41,13 @@ class TraceVarianteInfo(BaseModel):
     capacidad: Optional[str] = None
 
 
+class TraceAlertaRobo(BaseModel):
+    """CU-044: aviso publico de dispositivo reportado como robado o perdido."""
+    activo: bool
+    tipo: str
+    fecha: date
+
+
 class PublicTraceResponse(BaseModel):
     """Payload publico de trazabilidad: sin IMEI, precios, emails ni IDs internos."""
     uuidpublico: str
@@ -54,3 +61,4 @@ class PublicTraceResponse(BaseModel):
     ubicacion_actual: Optional[TraceUbicacionInfo] = None
     qr_fechageneracion: Optional[datetime] = None
     eventos: List[TraceEventoInfo] = []
+    alerta_robo: Optional[TraceAlertaRobo] = None

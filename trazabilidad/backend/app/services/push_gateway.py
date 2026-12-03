@@ -5,13 +5,15 @@ registradas en la tabla `notificacion` (in-app) y el envío push es un no-op.
 Cuando se configure Firebase/APNs se sustituye la implementación sin tocar los
 controladores.
 """
-from typing import Callable, List, Optional
+from typing import Callable, List, Optional, Sequence
 from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.cu002_usuarios.usuario_tenant import UsuarioTenant
+from app.models.cu003_roles_permisos.role import Role
+from app.models.cu003_roles_permisos.usuario_tenant_rol import UsuarioTenantRol
 from app.models.cu005_bitacora.notification import Notificacion
 
 # Los proveedores externos (FCM/APNs) se registran aquí en el arranque de la app.
@@ -34,12 +36,18 @@ class PushGateway:
         contenido: str,
         enlaceaccion: Optional[str] = None,
         max_usuarios: int = 50,
+        roles: Optional[Sequence[str]] = None,
     ) -> int:
-        idut_list = db.execute(
-            select(UsuarioTenant.idusuariotenant)
-            .where(UsuarioTenant.idtenant == idtenant)
-            .limit(max_usuarios)
-        ).scalars().all()
+        """Notifica a los usuarios de la empresa; con `roles` solo a quienes tengan alguno de ellos."""
+        consulta = select(UsuarioTenant.idusuariotenant).where(UsuarioTenant.idtenant == idtenant)
+        if roles:
+            consulta = (
+                consulta.join(UsuarioTenantRol, UsuarioTenantRol.idusuariotenant == UsuarioTenant.idusuariotenant)
+                .join(Role, Role.idrol == UsuarioTenantRol.idrol)
+                .where(Role.nombrerol.in_(list(roles)))
+                .distinct()
+            )
+        idut_list = db.execute(consulta.limit(max_usuarios)).scalars().all()
         for idut in idut_list:
             db.add(
                 Notificacion(

@@ -49,6 +49,19 @@ class UnitAvailabilityService:
             )
 
     @staticmethod
+    def assert_not_reported(db: Session, unidades: Iterable) -> None:
+        """CU-044: una unidad con reporte activo de robo/perdida no se puede vender."""
+        from app.packages.p4_trazabilidad.controllers.cu044_dispositivos_reportados.stolen_device_service import (
+            unidad_tiene_reporte_activo,
+        )
+        for unidad in unidades:
+            if unidad_tiene_reporte_activo(db, unidad):
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"La unidad {unidad.numeroserie} está reportada como robada/perdida y no puede venderse.",
+                )
+
+    @staticmethod
     def mark_sold(unidades: Iterable, fecha) -> None:
         for unidad in unidades:
             unidad.estado = "vendido"

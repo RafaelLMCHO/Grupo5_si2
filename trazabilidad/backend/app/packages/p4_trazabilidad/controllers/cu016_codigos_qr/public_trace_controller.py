@@ -23,6 +23,10 @@ from app.views.cu016_codigos_qr.public_trace_views import (
     TraceProductoInfo,
     TraceVarianteInfo,
     TraceEventoInfo,
+    TraceAlertaRobo,
+)
+from app.packages.p4_trazabilidad.controllers.cu044_dispositivos_reportados.stolen_device_service import (
+    buscar_reporte_activo,
 )
 
 router = APIRouter(prefix="/trace", tags=["Trazabilidad Pública (CU-016/018)"])
@@ -178,6 +182,10 @@ class PublicTraceController:
             for ev, ub, a_orig, a_dest, rb in db.execute(stmt_ev).all()
         ]
 
+        # CU-044: aviso publico si el equipo esta reportado (puede ser de otra empresa);
+        # solo se exponen tipo y fecha, nunca datos personales.
+        reporte_robo = buscar_reporte_activo(db, unit, solo_empresa=False)
+
         return PublicTraceResponse(
             uuidpublico=unit.uuidpublico,
             numeroserie=unit.numeroserie,
@@ -198,6 +206,9 @@ class PublicTraceController:
             ubicacion_actual=_ubicacion_info(ubicacion_actual),
             qr_fechageneracion=qr.fechageneracion if qr else None,
             eventos=eventos,
+            alerta_robo=TraceAlertaRobo(
+                activo=True, tipo=reporte_robo.tipo, fecha=reporte_robo.fechahecho
+            ) if reporte_robo else None,
         )
 
 

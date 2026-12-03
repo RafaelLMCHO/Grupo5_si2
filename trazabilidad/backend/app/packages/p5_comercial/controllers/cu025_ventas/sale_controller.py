@@ -167,6 +167,7 @@ class SaleController:
                     )
                 unidades = unit_availability_service.lock_units(db, tenant_id, detalle.idunidades)
                 unit_availability_service.assert_available(unidades)
+                unit_availability_service.assert_not_reported(db, unidades)
                 for unidad in unidades:
                     db.add(VentaUnidad(idventadetalle=vd.idventadetalle, idunidad=unidad.idunidad))
                 todas_unidades.extend(unidades)
@@ -212,6 +213,7 @@ class SaleController:
 
         unidades = unit_availability_service.lock_units(db, tenant_id, ids_unidad)
         unit_availability_service.assert_available(unidades)
+        unit_availability_service.assert_not_reported(db, unidades)
         for unidad in unidades:
             db.add(VentaUnidad(idventadetalle=idventadetalle, idunidad=unidad.idunidad))
         unit_availability_service.mark_sold(unidades, get_bolivia_now())

@@ -2,7 +2,7 @@
 
 > **Documento:** Snapshot Técnico y Contexto Operativo para Agentes de IA  
 > **Ubicación:** `docs/ai/CURRENT_STATE.md`  
-> **Última Actualización:** 2026-12-03 (Repechaje P02: 5 tablas nuevas CU-041/043/044 con migración e2f3a4b5c6d7; suite local 295 passed.)  
+> **Última Actualización:** 2026-12-03 (Repechaje P03: API CU-044 robados/perdidos + bloqueo de venta + alerta pública; suite local 309 passed.)  
 > **Branch Principal:** `Rafael` (Repositorio `https://github.com/RafaelLMCHO/Grupo5_si2.git`)
 
 ---
@@ -51,7 +51,12 @@
 
 ---
 
-## 2.1 Tablas del repechaje (CU-041 a CU-044) — solo esquema, sin endpoints todavía
+## 2.1 Repechaje (CU-041 a CU-044)
+
+* **CU-044 (backend listo, P4):** `/api/v1/stolen-devices` (POST, GET, GET /check, GET /{id}, PATCH /{id}/resolve); bloqueo de venta vía `UnitAvailabilityService.assert_not_reported`; campo aditivo `alerta_robo` en `/trace/{term}`.
+* CU-041, CU-042, CU-043: solo esquema por ahora.
+
+Tablas:
 
 | Tabla | Modelo | Ubicación | CU |
 | :--- | :--- | :--- | :---: |
@@ -59,7 +64,7 @@
 | `transferenciapropiedad`, `propietariounidad` | `TransferenciaPropiedad`, `PropietarioUnidad` | `p5_comercial/models/cu043_transferencias/` | CU-043 |
 | `reporterobo` | `ReporteRobo` | `p4_trazabilidad/models/cu044_dispositivos_reportados/` | CU-044 |
 
-Migración `e2f3a4b5c6d7` (head). Estados como `String` + CHECK (ADR-017). Suite local (`blacktest`): **295 passed**.
+Migración `e2f3a4b5c6d7` (head). Estados como `String` + CHECK (ADR-017). Suite local (`blacktest`): **309 passed**.
 
 ---
 

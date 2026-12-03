@@ -8,6 +8,25 @@
 
 ---
 
+## 00. REPECHAJE — P03 CU-044 backend
+
+### Qué se hizo (CU-044 backend, paquete P4)
+- **API `/api/v1/stolen-devices`** (`controllers|views/cu044_dispositivos_reportados/`, registrada en `p4_trazabilidad/router.py`): `POST` (201; enlaza la unidad por IMEI/serie; 409 si ya hay reporte activo; 400 fecha futura; 422 sin identificador), `GET` paginado `{total, items}` con filtros `estado`, `tipo`, `q`, `desde`, `hasta` (`skip/limit`), `GET /check`, `GET /{id}`, `PATCH /{id}/resolve` (solo desde `activo`; 409 si ya resuelto).
+- **Roles:** crear/resolver → SuperAdministrador, AdministradorEmpresa, GestorOperaciones, GestorVentasPostventa; lectura además Auditor; Consumidor 403. Siempre `resolve_tenant_id` + `idtenant`.
+- **Servicio reutilizable** `stolen_device_service.py`: `buscar_reporte_activo` y `unidad_tiene_reporte_activo(db, unidad)` (P09 lo usará para bloquear transferencias). Coincide por `idunidad`, IMEI 1/2 o serie.
+- **Bloqueo de venta:** `UnitAvailabilityService.assert_not_reported` (seam) llamado en `POST /sales` y en la asignación de unidades (CU-025/026) → 409 "La unidad X está reportada como robada/perdida…".
+- **Trazabilidad pública:** `GET /trace/{term}` agrega el campo **aditivo** `alerta_robo {activo, tipo, fecha}` solo con reporte activo (busca entre empresas, expone solo esos tres datos).
+- **Notificación:** `PushGateway.notify_tenant` ahora acepta `roles=` (aditivo); se avisa a AdministradorEmpresa y GestorOperaciones (best-effort).
+- Bitácora: el middleware ya audita POST/PATCH (entidad `Stolen-devices`).
+
+### Pruebas
+`tests/test_cu044_dispositivos_reportados.py` (14). Suite completa: **309 passed, 0 failed** (blacktest local).
+
+### Para P04
+Respuesta de listado: `{total, items[]}`, cada item con `idreporte, idunidad, numeroserie, imei, modelo, tipo, estado, fechahecho, lugar, descripcion, numerodenuncia, fechareporte, fecharesolucion, observacionresolucion`. `alerta_robo` va en la respuesta pública de `/trace`.
+
+---
+
 ## 00. REPECHAJE — P02 tablas nuevas
 
 ### Qué se hizo
