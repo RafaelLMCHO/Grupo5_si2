@@ -3,7 +3,6 @@
 El puntaje se calcula EN VIVO con las tablas existentes (sin tablas nuevas, ADR-019).
 Cada métrica se agrega en SQL con GROUP BY (sin N+1); las fórmulas son funciones puras.
 """
-from calendar import monthrange
 from datetime import date, datetime, timedelta
 from typing import Dict, List, Optional, Tuple
 

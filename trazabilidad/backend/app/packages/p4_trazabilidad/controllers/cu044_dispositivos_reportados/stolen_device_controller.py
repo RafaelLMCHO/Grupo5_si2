@@ -2,12 +2,12 @@
 from datetime import date
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.controllers.shared import (
-    get_bolivia_now, get_idusuariotenant, require_roles, resolve_tenant_id,
+    get_bolivia_now, require_roles, resolve_tenant_id,
 )
 from app.db.session import get_db
 from app.models.cu002_usuarios.user import User

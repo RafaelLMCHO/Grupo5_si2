@@ -936,6 +936,151 @@ CREATE TABLE garantiaunidad (
     CONSTRAINT chk_fechas_garantia CHECK (fechafin >= fechainicio)
 );
 
+-- =============================================================================
+-- REPECHAJE (CU-041 a CU-044): tablas generadas desde los modelos (migración e2f3a4b5c6d7).
+-- Estados como VARCHAR + CHECK (ADR-017). Las claves foráneas van dentro de cada tabla.
+-- =============================================================================
+
+-- Nombre: ordenservicio
+-- Breve descripción: Órdenes de servicio técnico / reparación de una unidad vendida (CU-041).
+CREATE TABLE ordenservicio (
+	idorden SERIAL NOT NULL, 
+	idtenant INTEGER NOT NULL, 
+	idunidad INTEGER NOT NULL, 
+	idgarantia INTEGER, 
+	idcliente INTEGER, 
+	codigoorden VARCHAR(30) NOT NULL, 
+	fechaingreso TIMESTAMP WITHOUT TIME ZONE NOT NULL, 
+	fechaestimada TIMESTAMP WITHOUT TIME ZONE, 
+	fechaentrega TIMESTAMP WITHOUT TIME ZONE, 
+	estado VARCHAR(20) NOT NULL, 
+	descripcionfalla TEXT NOT NULL, 
+	diagnostico TEXT, 
+	costousd NUMERIC(10, 2) NOT NULL, 
+	cubiertagarantia BOOLEAN NOT NULL, 
+	txhash VARCHAR(100), 
+	payloadhash VARCHAR(100), 
+	idusuario INTEGER NOT NULL, 
+	creadoen TIMESTAMP WITHOUT TIME ZONE NOT NULL, 
+	actualizadoen TIMESTAMP WITHOUT TIME ZONE NOT NULL, 
+	PRIMARY KEY (idorden), 
+	CONSTRAINT uq_ordenservicio_tenant_codigo UNIQUE (idtenant, codigoorden), 
+	CONSTRAINT ck_ordenservicio_estado CHECK (estado IN ('recibido','en_diagnostico','en_reparacion','listo','entregado','rechazado')), 
+	FOREIGN KEY(idtenant) REFERENCES tenant (idtenant), 
+	FOREIGN KEY(idunidad) REFERENCES unidadproducto (idunidad), 
+	FOREIGN KEY(idgarantia) REFERENCES garantiaunidad (idgarantia), 
+	FOREIGN KEY(idcliente) REFERENCES actorcadena (idactor), 
+	FOREIGN KEY(idusuario) REFERENCES usuario (idusuario)
+);
+CREATE INDEX ix_ordenservicio_estado ON ordenservicio (estado);
+CREATE INDEX ix_ordenservicio_idtenant ON ordenservicio (idtenant);
+CREATE INDEX ix_ordenservicio_idunidad ON ordenservicio (idunidad);
+
+-- Nombre: ordenserviciorepuesto
+-- Breve descripción: Repuestos usados en una orden de servicio (CU-041).
+CREATE TABLE ordenserviciorepuesto (
+	idrepuesto SERIAL NOT NULL, 
+	idorden INTEGER NOT NULL, 
+	descripcion VARCHAR(150) NOT NULL, 
+	numeroserierepuesto VARCHAR(100), 
+	cantidad INTEGER NOT NULL, 
+	costounitariousd NUMERIC(10, 2) NOT NULL, 
+	PRIMARY KEY (idrepuesto), 
+	CONSTRAINT ck_ordenserviciorepuesto_cantidad CHECK (cantidad > 0), 
+	CONSTRAINT ck_ordenserviciorepuesto_costo CHECK (costounitariousd >= 0), 
+	FOREIGN KEY(idorden) REFERENCES ordenservicio (idorden) ON DELETE CASCADE
+);
+CREATE INDEX ix_ordenserviciorepuesto_idorden ON ordenserviciorepuesto (idorden);
+
+-- Nombre: transferenciapropiedad
+-- Breve descripción: Transferencia de propiedad de una unidad con código de un solo uso y vencimiento (CU-043).
+CREATE TABLE transferenciapropiedad (
+	idtransferencia SERIAL NOT NULL, 
+	idtenant INTEGER NOT NULL, 
+	idunidad INTEGER NOT NULL, 
+	idcedente INTEGER NOT NULL, 
+	idreceptor INTEGER, 
+	codigo VARCHAR(12) NOT NULL, 
+	estado VARCHAR(15) NOT NULL, 
+	fechasolicitud TIMESTAMP WITHOUT TIME ZONE NOT NULL, 
+	fechavencimiento TIMESTAMP WITHOUT TIME ZONE NOT NULL, 
+	fecharespuesta TIMESTAMP WITHOUT TIME ZONE, 
+	nota VARCHAR(200), 
+	txhash VARCHAR(100), 
+	payloadhash VARCHAR(100), 
+	idusuario INTEGER NOT NULL, 
+	creadoen TIMESTAMP WITHOUT TIME ZONE NOT NULL, 
+	PRIMARY KEY (idtransferencia), 
+	CONSTRAINT ck_transferenciapropiedad_estado CHECK (estado IN ('pendiente','aceptada','rechazada','cancelada','vencida')), 
+	FOREIGN KEY(idtenant) REFERENCES tenant (idtenant), 
+	FOREIGN KEY(idunidad) REFERENCES unidadproducto (idunidad), 
+	FOREIGN KEY(idcedente) REFERENCES actorcadena (idactor), 
+	FOREIGN KEY(idreceptor) REFERENCES actorcadena (idactor), 
+	FOREIGN KEY(idusuario) REFERENCES usuario (idusuario)
+);
+CREATE UNIQUE INDEX ix_transferenciapropiedad_codigo ON transferenciapropiedad (codigo);
+CREATE INDEX ix_transferenciapropiedad_estado ON transferenciapropiedad (estado);
+CREATE INDEX ix_transferenciapropiedad_idtenant ON transferenciapropiedad (idtenant);
+CREATE INDEX ix_transferenciapropiedad_idunidad ON transferenciapropiedad (idunidad);
+
+-- Nombre: propietariounidad
+-- Breve descripción: Historial de propietarios de una unidad; la fila abierta (hasta IS NULL) es el dueño actual (CU-043).
+CREATE TABLE propietariounidad (
+	idpropietario SERIAL NOT NULL, 
+	idtenant INTEGER NOT NULL, 
+	idunidad INTEGER NOT NULL, 
+	idcliente INTEGER NOT NULL, 
+	desde TIMESTAMP WITHOUT TIME ZONE NOT NULL, 
+	hasta TIMESTAMP WITHOUT TIME ZONE, 
+	origen VARCHAR(15) NOT NULL, 
+	idventa INTEGER, 
+	idtransferencia INTEGER, 
+	PRIMARY KEY (idpropietario), 
+	CONSTRAINT ck_propietariounidad_origen CHECK (origen IN ('venta','transferencia')), 
+	FOREIGN KEY(idtenant) REFERENCES tenant (idtenant), 
+	FOREIGN KEY(idunidad) REFERENCES unidadproducto (idunidad), 
+	FOREIGN KEY(idcliente) REFERENCES actorcadena (idactor), 
+	FOREIGN KEY(idventa) REFERENCES venta (idventa), 
+	FOREIGN KEY(idtransferencia) REFERENCES transferenciapropiedad (idtransferencia)
+);
+CREATE INDEX ix_propietariounidad_idcliente ON propietariounidad (idcliente);
+CREATE INDEX ix_propietariounidad_idtenant ON propietariounidad (idtenant);
+CREATE INDEX ix_propietariounidad_idunidad ON propietariounidad (idunidad);
+CREATE UNIQUE INDEX uq_propietariounidad_abierto ON propietariounidad (idunidad) WHERE hasta IS NULL;
+
+-- Nombre: reporterobo
+-- Breve descripción: Reportes de robo o pérdida de dispositivos; bloquean venta y transferencia mientras estén activos (CU-044).
+CREATE TABLE reporterobo (
+	idreporte SERIAL NOT NULL, 
+	idtenant INTEGER NOT NULL, 
+	idunidad INTEGER, 
+	imei VARCHAR(50), 
+	numeroserie VARCHAR(100), 
+	tipo VARCHAR(10) NOT NULL, 
+	estado VARCHAR(12) NOT NULL, 
+	fechahecho DATE NOT NULL, 
+	lugar VARCHAR(150), 
+	descripcion TEXT, 
+	numerodenuncia VARCHAR(50), 
+	idusuarioreporta INTEGER NOT NULL, 
+	fechareporte TIMESTAMP WITHOUT TIME ZONE NOT NULL, 
+	fecharesolucion TIMESTAMP WITHOUT TIME ZONE, 
+	observacionresolucion VARCHAR(300), 
+	idusuarioresuelve INTEGER, 
+	PRIMARY KEY (idreporte), 
+	CONSTRAINT ck_reporterobo_tipo CHECK (tipo IN ('robo','perdida')), 
+	CONSTRAINT ck_reporterobo_estado CHECK (estado IN ('activo','recuperado','descartado')), 
+	CONSTRAINT ck_reporterobo_identificador CHECK (idunidad IS NOT NULL OR imei IS NOT NULL OR numeroserie IS NOT NULL), 
+	FOREIGN KEY(idtenant) REFERENCES tenant (idtenant), 
+	FOREIGN KEY(idunidad) REFERENCES unidadproducto (idunidad), 
+	FOREIGN KEY(idusuarioreporta) REFERENCES usuario (idusuario), 
+	FOREIGN KEY(idusuarioresuelve) REFERENCES usuario (idusuario)
+);
+CREATE INDEX ix_reporterobo_idtenant ON reporterobo (idtenant);
+CREATE INDEX ix_reporterobo_imei ON reporterobo (imei);
+CREATE INDEX ix_reporterobo_numeroserie ON reporterobo (numeroserie);
+CREATE INDEX ix_reporterobo_unidad_estado ON reporterobo (idunidad, estado);
+
 
 -- =============================================================================
 -- SECCIÓN 3: RELACIONES Y CLAVES FORÁNEAS (DECLARADAS FUERA DE LAS TABLAS)

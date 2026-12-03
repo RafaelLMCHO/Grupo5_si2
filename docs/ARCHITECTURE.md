@@ -136,11 +136,48 @@ flowchart TD
 | **P1. Seguridad y Multi-Tenant** | CU-001 al CU-005 | **Muy Alta** | Transversal | Autenticación, emisión JWT, gobernanza de inquilinos, RBAC y auditoría en bitácora. |
 | **P2. Catálogo y Abastecimiento** | CU-006 al CU-012 | **Media-Alta** | P3 (Proveedores), P4 (Unidades) | Catálogo oficial Apple, variantes (color, capacidad, SKU), órdenes de compra y recepción física. |
 | **P3. Actores y Ubicaciones** | CU-013, CU-014 | **Muy Alta** | Pasivo / Referencial | Catálogo maestro de entidades no autenticadas (proveedores EE.UU., transportistas, aduanas, almacenes). |
-| **P4. Inventario y Trazabilidad (Núcleo)** | CU-015 al CU-024 | **Excelente (Core)** | P3 (Rutas), P6 (Blockchain) | Gestión de unidades físicas individuales (Serial/IMEI), generación de QR, eventos logísticos e incidencias. |
-| **P5. Comercialización** | CU-025 al CU-032 | **Alta** | P4 (Unidades) | Registro de venta al consumidor final, pólizas de garantía por serial, devoluciones y documentos adjuntos. |
+| **P4. Inventario y Trazabilidad (Núcleo)** | CU-015 al CU-024, CU-044 | **Excelente (Core)** | P3 (Rutas), P6 (Blockchain) | Gestión de unidades físicas individuales (Serial/IMEI), generación de QR, eventos logísticos e incidencias. |
+| **P5. Comercialización** | CU-025 al CU-032, CU-041, CU-043 | **Alta** | P4 (Unidades) | Registro de venta al consumidor final, pólizas de garantía por serial, devoluciones y documentos adjuntos. |
 | **P6. Blockchain y Certificados** | CU-033, CU-034 | **Muy Alta** | Adaptador / Servicio | Emisión de transacciones hacia Ethereum, verificación criptográfica de integridad y generación de certificados PDF. |
-| **P7. Reportes y Administración** | CU-035 | **Alta (Analítica)** | Solo Lectura (P1..P6) | Dashboards de KPIs, trazabilidad consolidada, tiempos de nacionalización y métricas de negocio. Panel Integral por tenant: `GET /reports/analytics` con 36 series mensuales (ADR-009). |
+| **P7. Reportes y Administración** | CU-035, CU-042 | **Alta (Analítica)** | Solo Lectura (P1..P6) | Dashboards de KPIs, trazabilidad consolidada, tiempos de nacionalización y métricas de negocio. Panel Integral por tenant: `GET /reports/analytics` con 36 series mensuales (ADR-009). |
 | **P8. Suscripción y Monetización SaaS** | CU-036 al CU-040 | **Muy Alta** | P1 (Tenants/Usuarios), P7 (Consumo de reportes) | Planes, suscripciones, control de cuotas, facturación/cobros y notificaciones de facturación. Creado en [ADR-008](file:///c:/Users/PERSONAL/Grupo5_si2/docs/DECISION_LOG.md). |
+
+
+### Extensión del Repechaje (CU-041 a CU-044)
+
+Cuatro casos de uso se ubican dentro de los paquetes existentes (no se crea ningún paquete nuevo):
+
+| CU | Paquete | Prefijo REST | Carpetas |
+| :--- | :---: | :--- | :--- |
+| **CU-041** Servicio técnico y reparaciones | P5 | `/api/v1/repairs`, `/api/v1/units/{id}/repairs` | `p5_comercial/{controllers,views,models}/cu041_reparaciones/` |
+| **CU-042** Scorecard de proveedores y transportistas | P7 | `/api/v1/reports/scorecard` | `p7_reportes/{controllers,views}/cu042_scorecard/` (sin modelos: cálculo en vivo, ADR-019) |
+| **CU-043** Transferencia de propiedad | P5 | `/api/v1/transfers`, `/api/v1/units/{id}/owners` | `p5_comercial/{controllers,views,models}/cu043_transferencias/` |
+| **CU-044** Dispositivos robados o perdidos | P4 | `/api/v1/stolen-devices` | `p4_trazabilidad/{controllers,views,models}/cu044_dispositivos_reportados/` |
+
+**Tablas nuevas (migración `e2f3a4b5c6d7`, ADR-017):** `ordenservicio`, `ordenserviciorepuesto` (CU-041), `transferenciapropiedad`, `propietariounidad` (CU-043) y `reporterobo` (CU-044). Estados como `VARCHAR` + `CHECK`, sin enums nuevos de PostgreSQL. El DDL está en `docs/informes/database_blockhain_DDL.sql`.
+
+**Puntos de integración entre los CU y el resto del sistema:**
+
+```mermaid
+flowchart LR
+    R44["CU-044 reporterobo"] -->|"assert_not_reported (409)"| UA["UnitAvailabilityService / unit_state_service"]
+    UA --> V["CU-025/026 Ventas"]
+    R44 -->|"unidad_tiene_reporte_activo"| T43["CU-043 Transferencias"]
+    R41["CU-041 Reparaciones"] -->|"unidad_tiene_reparacion_abierta"| T43
+    T43 -->|"propietario_actual (unit_ownership_service)"| R41
+    R41 -->|"notarizar_registro"| N["record_notarization_service (ADR-018)"]
+    T43 -->|"notarizar_registro"| N
+    N --> BC["BlockchainRegistryService.anchor_hash"]
+    R41 -->|"eventos reparacion"| TR["GET /trace/{term}"]
+    T43 -->|"eventos transferencia"| TR
+    R44 -->|"alerta_robo (solo tipo y fecha)"| TR
+```
+
+* **`UnitAvailabilityService` / `unit_state_service`:** `assert_not_reported` bloquea la venta de una unidad con reporte activo (CU-044 → CU-025).
+* **Notarización:** reparaciones entregadas y transferencias aceptadas se anclan con `record_notarization_service` (best-effort, rangos de eventId reservados, ADR-018) sin tocar el enum `tipo_evento_enum`.
+* **Línea de tiempo y trazabilidad pública:** `GET /trace/{term}` agrega de forma aditiva los eventos `reparacion` y `transferencia` y el campo `alerta_robo`.
+* **Dueño actual:** `unit_ownership_service.propietario_actual` (fila abierta de `propietariounidad`, con inicialización perezosa desde la venta) lo usan CU-041 (cliente por defecto de la orden) y CU-043.
+* **Identidad del consumidor:** el actor cliente del usuario `Consumidor` es el actor de la empresa con su mismo correo, igual que CU-028 (ADR-020).
 
 ---
 

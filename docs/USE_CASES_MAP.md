@@ -4,11 +4,12 @@
 > **Ubicación:** `docs/USE_CASES_MAP.md`  
 > **Fuente Canónica:** Documento Oficial de Especificación `sprint#3_actualizado.pdf` (Secciones 3.9 y 3.10)  
 > **Metodología:** SCRUM · **Sprint 4 cerrado en backend/web/móvil** · extensión de pagos con Stripe (ADR-013)  
+> **Repechaje (Sprint 5):** se agregan **CU-041 a CU-044** (servicio técnico, scorecard, transferencia de propiedad y dispositivos robados/perdidos) → **44 casos de uso**.  
 > **Estado de Implementación:** Sprints 0 a 4 implementados; CU-027 y CU-039 ampliados con **Stripe Checkout de pago único** (webhook firmado, reembolso e idempotencia). Suite: **209 tests verdes**.  
 
 ---
 
-## 1. Tabla Maestra Consolidada (40 Casos de Uso Oficiales)
+## 1. Tabla Maestra Consolidada (44 Casos de Uso: 40 oficiales + 4 del repechaje)
 
 Alineada con la tabla de la Sección 3.9 (páginas 92-94) del documento `sprint#3_actualizado.pdf`:
 
@@ -54,6 +55,10 @@ Alineada con la tabla de la Sección 3.9 (páginas 92-94) del documento `sprint#
 | **CU-038** | Controlar Cuotas y Consumo | 3 | ✓ (Backend) | — | Alta | P8 | **Planificado (Sprint 4)** |
 | **CU-039** | Gestionar Facturación e Historial | 3 | ✓ | — | Media | P8 | **Implementado (Stripe Checkout en facturas, activa suscripción)** |
 | **CU-040** | Notificar Eventos de Facturación | 3 | ✓ | ✓ | Media | P8 | **Planificado (Sprint 4)** |
+| **CU-041** | Gestionar Servicio Técnico y Reparaciones | 5 — repechaje | ✓ | ✓ | Media | P5 | **Implementado** (`/repairs`, anclaje ADR-018) |
+| **CU-042** | Consultar Scorecard de Proveedores y Transportistas | 5 — repechaje | ✓ | — | Media | P7 | **Implementado** (`/reports/scorecard`, ADR-019) |
+| **CU-043** | Transferir Propiedad de un Dispositivo | 5 — repechaje | ✓ | ✓ | Media | P5 | **Implementado** (`/transfers`, ADR-020) |
+| **CU-044** | Gestionar Dispositivos Robados o Perdidos | 5 — repechaje | ✓ | — | Media | P4 | **Implementado** (`/stolen-devices`) |
 
 ---
 
@@ -66,7 +71,7 @@ flowchart TD
     P1["3.10.1. P1 - Seguridad y Multi-Tenant\n(CU-001, CU-002, CU-003, CU-004, CU-005)"]
     P2["3.10.2. P2 - Catálogo y Abastecimiento\n(CU-006, CU-007, CU-008, CU-009, CU-010, CU-011, CU-012)"]
     P3["3.10.3. P3 - Actores y Ubicaciones\n(CU-013, CU-014)"]
-    P4["3.10.4. P4 - Inventario y Trazabilidad (Núcleo)\n(CU-015, CU-016, CU-017, CU-018, CU-019, CU-020, CU-021, CU-022, CU-023, CU-024)"]
+    P4["3.10.4. P4 - Inventario y Trazabilidad (Núcleo)\n(CU-015, CU-016, CU-017, CU-018, CU-019, CU-020, CU-021, CU-022, CU-023, CU-024, CU-044)"]
     P5["3.10.5. P5 - Comercialización (Ventas y Postventa)\n(CU-025, CU-026, CU-027, CU-028, CU-029, CU-030, CU-031, CU-032)"]
     P6["3.10.6. P6 - Blockchain y Certificados\n(CU-033, CU-034)"]
     P7["3.10.7. P7 - Reportes y Administración\n(CU-035)"]
@@ -92,7 +97,7 @@ flowchart TD
 3. **P3 - Actores y Ubicaciones (2 CUs):**
    * `CU-013`: Gestionar Actores de la Cadena
    * `CU-014`: Gestionar Ubicaciones Físicas
-4. **P4 - Inventario y Trazabilidad - Núcleo (10 CUs):**
+4. **P4 - Inventario y Trazabilidad - Núcleo (11 CUs):**
    * `CU-015`: Gestionar Unidades de Producto (Serial/IMEI)
    * `CU-016`: Generar y Descargar Código QR
    * `CU-017`: Escanear Código QR
@@ -103,7 +108,8 @@ flowchart TD
    * `CU-022`: Consultar Historial y Verificar Autenticidad
    * `CU-023`: Reportar Sospecha de Falsificación
    * `CU-024`: Gestionar Alertas e Incidencias
-5. **P5 - Comercialización - Ventas y Postventa (8 CUs):**
+   * `CU-044`: Gestionar Dispositivos Robados o Perdidos (repechaje)
+5. **P5 - Comercialización - Ventas y Postventa (10 CUs):**
    * `CU-025`: Gestionar Ventas
    * `CU-026`: Asignar Unidades Físicas a Venta
    * `CU-027`: Gestionar Pagos
@@ -112,11 +118,14 @@ flowchart TD
    * `CU-030`: Asignar Unidades a Devolución
    * `CU-031`: Gestionar Garantías por Unidad
    * `CU-032`: Adjuntar Documentos a Unidades
+   * `CU-041`: Gestionar Servicio Técnico y Reparaciones (repechaje)
+   * `CU-043`: Transferir Propiedad de un Dispositivo (repechaje)
 6. **P6 - Blockchain y Certificados (2 CUs):**
    * `CU-033`: Registrar Evento en Blockchain
    * `CU-034`: Consultar Registros Blockchain y Certificados
-7. **P7 - Reportes y Administración (1 CU):**
+7. **P7 - Reportes y Administración (2 CUs):**
    * `CU-035`: Gestionar Reportes y Dashboards
+   * `CU-042`: Consultar Scorecard de Proveedores y Transportistas (repechaje)
 8. **P8 - Suscripción y Monetización SaaS (5 CUs):**
    > *Este paquete agrupa los casos de uso CU-036 a CU-040 orientados a la gestión de planes SaaS, procesamiento de pagos recurrentes, facturación y control de límites por empresa.*
    * `CU-036`: Gestionar Planes de Suscripción (**Implementado**)
@@ -143,6 +152,8 @@ flowchart TD
 * `CU-028`: Favoritos y consultas del consumidor registrado.
 * `CU-034`: Lectura de certificados y validación blockchain.
 * `CU-040`: Notificaciones push de eventos de suscripción y facturación.
+* `CU-041`: "Mis reparaciones" del consumidor (estado, repuestos, costo y hash).
+* `CU-043`: "Transferir mi dispositivo": generar código, compartirlo y recibir con código.
 
 ### Plataforma Web Administrativa (Angular 17+)
 * Administración multi-empresa (`CU-001`), usuarios (`CU-002`), roles (`CU-003`).
@@ -157,6 +168,7 @@ flowchart TD
 * Validación inmutable de bloques y certificados PDF (`CU-033`, `CU-034`).
 * Reportes analíticos y KPIs (`CU-035`).
 * Gestión de Planes SaaS y suscripciones de empresas (`CU-036`, `CU-037`, `CU-039`).
+* Servicio técnico, scorecard, transferencias y dispositivos robados/perdidos (`CU-041` al `CU-044`).
 
 ### Servicios de Backend (FastAPI / Web3 / Workers)
 * `CU-005`: Middleware automático de auditoría en PostgreSQL (`Bitacora`).
@@ -190,20 +202,20 @@ Conforme a la Sección 3.7 (páginas 83-90) de `sprint#3_actualizado.pdf`:
 | **RF-14** (Registro de eventos de actores externos)| CU-013, CU-021 | P3, P4 | S1, S2 |
 | **RF-15** (Registro de condiciones de transporte) | CU-021 | P4 | S2 |
 | **RF-16** (Registro de incidencias en cadena) | CU-024 | P4 | S4/S3 |
-| **RF-17** (Gestión de devoluciones y garantías) | CU-029, CU-030, CU-031, CU-032 | P5 | S4, S2 |
-| **RF-18** (Historial de trazabilidad) | CU-022, CU-032 | P4, P5 | S3 |
-| **RF-19** (Registro de eventos en blockchain) | CU-022, CU-033 | P4, P6 | S3 |
+| **RF-17** (Gestión de devoluciones y garantías) | CU-029, CU-030, CU-031, CU-032, CU-041 | P5 | S4, S2 |
+| **RF-18** (Historial de trazabilidad) | CU-022, CU-032, CU-041, CU-043 | P4, P5 | S3 |
+| **RF-19** (Registro de eventos en blockchain) | CU-022, CU-033, CU-041, CU-043 | P4, P5, P6 | S3 |
 | **RF-20** (Consulta de registros blockchain) | CU-034 | P6 | S3 |
-| **RF-21** (Verificación de autenticidad) | CU-018, CU-022 | P4 | S3 |
+| **RF-21** (Verificación de autenticidad) | CU-018, CU-022, CU-044 | P4 | S3 |
 | **RF-22** (Escaneo de código QR/NFC) | CU-017 | P4 | S3 |
 | **RF-23** (Acceso público sin registro) | CU-016, CU-018, CU-022 | P4 | S2, S3 |
 | **RF-24** (Portal de consulta y exposición externa)| CU-018, CU-022 | P4 | S3 |
 | **RF-25** (Favoritos e historial personal) | CU-028 | P5 | S4 |
-| **RF-26** (Reporte de sospecha de falsificación) | CU-023 | P4 | S3 |
+| **RF-26** (Reporte de sospecha de falsificación) | CU-023, CU-044 | P4 | S3 |
 | **RF-27** (Generación de certificados digitales) | CU-034 | P6 | S3 |
 | **RF-28** (Descarga y visualización de certificados)| CU-034 | P6 | S3 |
-| **RF-29** (Notificaciones y alertas) | CU-005, CU-024 | P1, P4 | S4/S3 |
-| **RF-30** (Reportes y análisis de trazabilidad) | CU-035 | P7 | S4 |
+| **RF-29** (Notificaciones y alertas) | CU-005, CU-024, CU-041, CU-043, CU-044 | P1, P4, P5 | S4/S3 |
+| **RF-30** (Reportes y análisis de trazabilidad) | CU-035, CU-042 | P7 | S4 |
 | **RF-31** (Gestión de Planes de Suscripción) | CU-036 | P8 | S3 |
 | **RF-32** (Suscripción y Pago Recurrente) | CU-037 | P8 | S3 |
 | **RF-33** (Control de Cuotas y Cuellos de Botella) | CU-038 | P8 | S3 |

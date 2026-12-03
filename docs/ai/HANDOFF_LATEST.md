@@ -8,6 +8,25 @@
 
 ---
 
+## 00. REPECHAJE — P12 Integración y documentación viva (CU-041 a CU-044)
+
+### Qué se hizo
+- **`tests/test_repechaje_integracion.py` (14 tests):** robo activo bloquea venta y transferencia y se libera al resolver; reparación abierta bloquea la transferencia hasta entregarse; tras transferir, el nuevo dueño es el cliente de la orden y la ve en `/repairs/mine` (y el anterior no); la línea de tiempo muestra venta → transferencia → reparación en orden; `alerta_robo` solo activa y sin datos internos (lugar, denuncia); aislamiento de los 4 CU con usuarios de la empresa 2; **matriz RBAC** de 25 endpoints × 5 roles (403 donde no corresponde, acceso donde sí), sin token, SuperAdministrador y Auditor de solo lectura. Consumidor no entra a CU-042 ni CU-044.
+- **Revisión de calidad:** retirados imports sin usar en CU-042, CU-043 y CU-044 (`pyflakes`); sin `print`, TODO ni secretos en lo agregado (los avisos de `voice_query_engine.py` y `sale_controller.py` ya existían y no se tocaron).
+- **Menús/rutas:** cada pantalla nueva aparece solo a los roles de su guard (`/repairs`, `/stolen-devices`: Admin, Operaciones, Postventa, Auditor; `/transfers`: Admin, Postventa, Auditor; `/scorecard`: Admin, Operaciones, Auditor; el SuperAdministrador entra por URL a la empresa activa, como el resto de módulos de empresa). Sin enlaces rotos.
+- **Bitácora:** el middleware global audita todo POST/PUT/PATCH/DELETE bajo `/api/v1` con usuario y empresa del token, así que los 4 CU quedan cubiertos sin código extra (entidad = primer segmento de la ruta: Repairs, Transfers, Stolen-devices). Los GET de CU-042 no se auditan, igual que el resto de lecturas. **No se pudo probar en la suite:** el middleware usa su propia sesión y las pruebas corren en una transacción que no se confirma, así que no ve los usuarios de prueba.
+- **Cuotas:** ningún CU nuevo consume cuota (no crean unidades ni usuarios; el scorecard no genera reportes exportables). No se agregó ninguna cuota y el bloqueo 429 existente no se ve afectado.
+- **Documentación:** `USE_CASES_MAP.md` (44 CU, paquetes, plataforma, RF), `ARCHITECTURE.md` (sección "Extensión del Repechaje" con paquetes, tablas y puntos de integración), `docs/informes/database_blockhain_DDL.sql` (5 tablas nuevas, generadas desde los modelos), ADR-017 a ADR-020 en `DECISION_LOG.md` (estados String+CHECK, dueño actual perezoso, bloqueo por consulta, anclaje best-effort, scorecard en vivo, vínculo consumidor↔cliente).
+
+### Pruebas
+- Suite backend: **379 passed**. `npx ng build` OK. `flutter analyze`: No issues found.
+
+### Pendiente declarado
+- **Carga de datos de demo para CU-041…044** (no hay seeds; no existe un consumidor demo ligado a un cliente con unidades) y **migración/despliegue en Supabase/Railway** (la migración `e2f3a4b5c6d7` aún no se aplicó en la nube).
+- Revisión visual de las pantallas web nuevas con `ng serve` y prueba de la app móvil en emulador/dispositivo (no se pudieron probar en este entorno).
+
+---
+
 ## 00. REPECHAJE — P11 Móvil Flutter (CU-041 y CU-043)
 
 ### Qué se hizo
