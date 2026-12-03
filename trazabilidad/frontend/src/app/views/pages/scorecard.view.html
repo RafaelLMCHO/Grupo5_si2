@@ -1,0 +1,176 @@
+<div class="sc-wrapper">
+  <header class="sc-nav">
+    <div class="brand">
+      <span class="logo-icon">🏅</span>
+      <span class="brand-name">Scorecard de Proveedores y Transportistas (CU-042)</span>
+    </div>
+    <a routerLink="/dashboard" class="btn-secondary">Volver al Panel</a>
+  </header>
+
+  <main class="sc-content">
+    <div class="tabs" role="tablist">
+      <button role="tab" class="tab" [class.active]="tipo() === 'providers'" [attr.aria-selected]="tipo() === 'providers'"
+              (click)="cambiarTipo('providers')">Proveedores</button>
+      <button role="tab" class="tab" [class.active]="tipo() === 'carriers'" [attr.aria-selected]="tipo() === 'carriers'"
+              (click)="cambiarTipo('carriers')">Transportistas</button>
+    </div>
+
+    <details class="help">
+      <summary>¿Cómo se calcula el puntaje?</summary>
+      @if (tipo() === 'providers') {
+        <p>Parte de <strong>100</strong> y resta: <strong>40 × % de recepciones parciales</strong>, <strong>30 × % de compras rechazadas</strong>
+          y <strong>3 puntos por cada día</strong> que el promedio entre la fecha de compra y la de recepción supere los 7 días (máximo 30).</p>
+        <p><em>Compras rechazadas</em> son las compras con al menos una recepción rechazada. Las compras canceladas no cuentan.</p>
+      } @else {
+        <p>Parte de <strong>100</strong> y resta: <strong>50 × % de envíos entregados fuera de plazo</strong> (a tiempo = entrega ≤ fecha estimada),
+          <strong>5 puntos por cada día</strong> de retraso promedio de los envíos tardíos (máximo 30) y
+          <strong>20 × incidentes por envío</strong> (máximo 20).</p>
+        <p><em>Incidentes</em> son las alertas de temperatura, humedad o vibración de las unidades del envío, detectadas dentro de su ventana
+          (entre la salida y la entrega). Solo cuentan los envíos entregados.</p>
+      }
+      <p><strong>Semáforo:</strong> <span class="sem verde">Bueno</span> 80 o más · <span class="sem amarillo">Regular</span> 60 a 79 ·
+        <span class="sem rojo">Crítico</span> menos de 60 · <span class="sem sin_datos">Sin datos</span> si no hay registros válidos en el rango.</p>
+      <p><strong>Registros excluidos:</strong> indicador de calidad de datos. Son registros que no entran al cálculo por tener fechas
+        inválidas (futuras, o entrega/recepción anterior a la salida/compra); un número alto indica datos por revisar.</p>
+    </details>
+
+    <div class="filter-bar">
+      <div class="filter-inputs">
+        <label>Desde <input type="date" [max]="hoyIso" [ngModel]="desde()" (ngModelChange)="desde.set($event)" /></label>
+        <label>Hasta <input type="date" [max]="hoyIso" [ngModel]="hasta()" (ngModelChange)="hasta.set($event)" /></label>
+        <input type="text" class="search-input" placeholder="Buscar por nombre..." [ngModel]="busqueda()"
+               (ngModelChange)="busqueda.set($event)" (keyup.enter)="cargar()" />
+        <button class="btn-primary" (click)="cargar()">Aplicar</button>
+        <button class="btn-secondary" (click)="limpiar()">Limpiar</button>
+      </div>
+    </div>
+
+    @if (errorMessage() && !hasError()) {
+      <div class="alert-error">{{ errorMessage() }}</div>
+    }
+
+    @if (!hasError() && !isLoading() && items().length) {
+      <div class="cards">
+        <div class="card verde"><strong>{{ resumen().cuenta.verde }}</strong><span>Bueno</span></div>
+        <div class="card amarillo"><strong>{{ resumen().cuenta.amarillo }}</strong><span>Regular</span></div>
+        <div class="card rojo"><strong>{{ resumen().cuenta.rojo }}</strong><span>Crítico</span></div>
+        <div class="card sin_datos"><strong>{{ resumen().cuenta.sin_datos }}</strong><span>Sin datos</span></div>
+        <div class="card"><strong>{{ resumen().promedio ?? '—' }}</strong><span>Puntaje promedio</span></div>
+        <div class="card" [class.warn]="resumen().excluidos > 0"><strong>{{ resumen().excluidos }}</strong><span>Registros excluidos</span></div>
+      </div>
+    }
+
+    <div class="grid-card">
+      @if (isLoading()) {
+        <div class="state-box">Cargando scorecard...</div>
+      } @else if (hasError()) {
+        <div class="state-box state-error">
+          {{ errorMessage() }}
+          <button class="btn-secondary" (click)="cargar()">Reintentar</button>
+        </div>
+      } @else if (!items().length) {
+        <div class="state-box">No hay {{ tipo() === 'providers' ? 'proveedores' : 'transportistas' }} que coincidan con la búsqueda.</div>
+      } @else {
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>#</th><th>Actor</th>
+              @if (tipo() === 'providers') {
+                <th>Compras</th><th>Parciales</th><th>Rechazadas</th><th>Días recepción</th>
+              } @else {
+                <th>Envíos</th><th>A tiempo</th><th>Retraso (días)</th><th>Incidentes</th>
+              }
+              <th>Excluidos</th><th>Puntaje</th><th>Semáforo</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (a of items(); track a.idactor; let i = $index) {
+              <tr class="row" (click)="abrirDetalle(a)" tabindex="0" (keyup.enter)="abrirDetalle(a)">
+                <td data-label="Posición">{{ i + 1 }}</td>
+                <td data-label="Actor"><strong>{{ a.nombre }}</strong></td>
+                @if (tipo() === 'providers') {
+                  <td data-label="Compras">{{ a.metricas.compras ?? 0 }}</td>
+                  <td data-label="Parciales">{{ a.puntaje === null ? '—' : pct(a.metricas.pct_recepciones_parciales) }}</td>
+                  <td data-label="Rechazadas">{{ a.puntaje === null ? '—' : pct(a.metricas.pct_compras_rechazadas) }}</td>
+                  <td data-label="Días recepción">{{ a.puntaje === null ? '—' : num(a.metricas.dias_promedio_recepcion) }}</td>
+                } @else {
+                  <td data-label="Envíos">{{ a.metricas.envios ?? 0 }}</td>
+                  <td data-label="A tiempo">{{ a.puntaje === null ? '—' : pct(a.metricas.pct_entregas_a_tiempo) }}</td>
+                  <td data-label="Retraso (días)">{{ a.puntaje === null ? '—' : num(a.metricas.retraso_promedio_dias) }}</td>
+                  <td data-label="Incidentes">{{ a.metricas.incidentes ?? 0 }}</td>
+                }
+                <td data-label="Excluidos"><span class="excl" [class.warn]="a.registros_excluidos > 0">{{ a.registros_excluidos }}</span></td>
+                <td data-label="Puntaje">
+                  @if (a.puntaje !== null) {
+                    <div class="bar"><span [class]="'fill ' + a.semaforo" [style.width.%]="a.puntaje"></span></div>
+                    <strong>{{ a.puntaje }}</strong>
+                  } @else { — }
+                </td>
+                <td data-label="Semáforo"><span [class]="'sem ' + a.semaforo">{{ semaforoTexto[a.semaforo] }}</span></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </div>
+  </main>
+
+  @if (detalleAbierto()) {
+    <div class="overlay" (click)="cerrarDetalle()">
+      <section class="panel" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <button class="close" (click)="cerrarDetalle()" aria-label="Cerrar">✕</button>
+        @if (detalleLoading()) {
+          <div class="state-box">Cargando detalle...</div>
+        } @else if (detalleError()) {
+          <div class="alert-error">{{ detalleError() }}</div>
+        } @else if (detalle(); as d) {
+          <h2>{{ d.nombre }}</h2>
+          <p class="muted">Del {{ d.desde }} al {{ d.hasta }} · base de cálculo: {{ d.base_calculo }}
+            {{ tipo() === 'providers' ? 'compras' : 'envíos' }}</p>
+          <div class="score-head">
+            <span class="big">{{ d.puntaje ?? '—' }}</span>
+            <span [class]="'sem ' + d.semaforo">{{ semaforoTexto[d.semaforo] }}</span>
+            <span class="excl" [class.warn]="d.registros_excluidos > 0"
+                  title="Registros con fechas inválidas que no entran al cálculo">
+              {{ d.registros_excluidos }} registros excluidos (calidad de datos)</span>
+          </div>
+
+          @if (d.puntaje === null) {
+            <p class="muted">No hay registros válidos en el rango seleccionado, por eso no se calcula puntaje.</p>
+          } @else {
+            <h3>Desglose del puntaje</h3>
+            <table class="data-table mini">
+              <tbody>
+                <tr><td>Base</td><td></td><td class="r">100</td></tr>
+                @for (f of factores(d); track f.nombre) {
+                  <tr><td>{{ f.nombre }}</td><td class="muted">{{ f.detalle }}</td><td class="r neg">−{{ num(f.penalizacion) }}</td></tr>
+                }
+                <tr class="tot"><td>Puntaje (acotado a 0–100)</td><td></td><td class="r">{{ d.puntaje }}</td></tr>
+              </tbody>
+            </table>
+          }
+
+          <h3>Tendencia mensual</h3>
+          @if (grafico(); as g) {
+            <svg [attr.viewBox]="'0 0 ' + g.W + ' ' + g.H" class="chart" role="img" aria-label="Tendencia mensual del puntaje">
+              @for (l of g.guias; track l.v) {
+                <line x1="30" [attr.x2]="g.W - 30" [attr.y1]="l.y" [attr.y2]="l.y" class="guia" />
+                <text x="4" [attr.y]="l.y + 4" class="eje">{{ l.v }}</text>
+              }
+              <path [attr.d]="g.path" class="linea" />
+              @for (p of g.puntos; track p.mes) {
+                @if (p.y !== null) {
+                  <circle [attr.cx]="p.x" [attr.cy]="p.y" r="4" [class]="'pt ' + p.semaforo"><title>{{ mesLabel(p.mes) }}: {{ p.val }}</title></circle>
+                }
+              }
+              @for (p of g.etiquetas; track p.mes) {
+                <text [attr.x]="p.x" [attr.y]="g.H - 2" class="eje" text-anchor="middle">{{ mesLabel(p.mes) }}</text>
+              }
+            </svg>
+            <p class="muted">Los meses sin datos quedan sin punto (la línea se corta).</p>
+          }
+        }
+      </section>
+    </div>
+  }
+</div>

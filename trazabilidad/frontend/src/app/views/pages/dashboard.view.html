@@ -161,6 +161,12 @@
         📊 Reportes y Dashboard (CU-035)
       </a>
       }
+      @if (canAccess('scorecard')) {
+      <a routerLink="/scorecard"
+        style="color: #ddd6fe; text-decoration: none; font-weight: 600; font-size: 0.8rem; padding: 0.35rem 0.7rem; background-color: #4c1d95; border-radius: 6px; border: 1px solid #7c3aed;">
+        🏅 Scorecard (CU-042)
+      </a>
+      }
       @if (canAccess('quotas')) {
       <a routerLink="/quotas"
         style="color: #fcd34d; text-decoration: none; font-weight: 600; font-size: 0.8rem; padding: 0.35rem 0.7rem; background-color: #78350f; border-radius: 6px; border: 1px solid #d97706;">

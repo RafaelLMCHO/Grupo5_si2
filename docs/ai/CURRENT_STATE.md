@@ -2,7 +2,7 @@
 
 > **Documento:** Snapshot Técnico y Contexto Operativo para Agentes de IA  
 > **Ubicación:** `docs/ai/CURRENT_STATE.md`  
-> **Última Actualización:** 2026-12-03 (Repechaje P07: API de scorecard CU-042; suite local 341 passed.)  
+> **Última Actualización:** 2026-12-03 (Repechaje P08: pantalla web del scorecard CU-042; build OK, suite local 341 passed.)  
 > **Branch Principal:** `Rafael` (Repositorio `https://github.com/RafaelLMCHO/Grupo5_si2.git`)
 
 ---
@@ -57,6 +57,7 @@
 * **CU-044 backend (P4):** `/api/v1/stolen-devices` (POST, GET, GET /check, GET /{id}, PATCH /{id}/resolve); bloqueo de venta vía `UnitAvailabilityService.assert_not_reported`; campo aditivo `alerta_robo` en `/trace/{term}`.
 * **CU-041 (backend + web listos):** pantalla `/repairs`.
 * **CU-041 backend (P5):** `/api/v1/repairs` (POST, GET, GET /mine, GET /{id}, PATCH /{id}/status, POST/DELETE /{id}/parts) y `/api/v1/units/{id}/repairs`; evento `reparacion` en `/trace/{term}`; anclaje directo (ADR-018).
+* **CU-042 (backend + web listos):** pantalla `/scorecard`.
 * **CU-042 backend (P7):** `/api/v1/reports/scorecard/{providers|carriers}` (ranking) y `/{tipo}/{idactor}` (detalle + tendencia mensual). Puntaje en vivo sin tablas (ADR-019). Constantes en `scorecard_service.py`.
   * Proveedor: `100 − 40·pct_parciales − 30·pct_compras_rechazadas − min(30, max(0, dias_prom_recepcion − 7)·3)`.
   * Transportista: `100 − 50·(1 − pct_a_tiempo) − min(30, retraso_prom_dias·5) − min(20, incidentes_por_envio·20)`.

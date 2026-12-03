@@ -8,6 +8,20 @@
 
 ---
 
+## 00. REPECHAJE — P08 CU-042 web (scorecard)
+
+### Qué se hizo
+- **Archivos nuevos:** `models/scorecard.model.ts`, `controllers/services/scorecard.service.ts`, `controllers/pages/scorecard.controller.ts`, `views/pages/scorecard.view.html|css`. Ruta `/scorecard` (guard: SuperAdministrador, AdministradorEmpresa, GestorOperaciones, Auditor) y botón "Scorecard (CU-042)" en el dashboard junto a Reportes. Igual que Reportes, el menú solo lo muestra a roles de empresa (el SuperAdministrador entra por URL eligiendo empresa activa).
+- **Pantalla:** pestañas Proveedores/Transportistas; filtro de fechas (12 meses por defecto, valida desde ≤ hasta y sin fechas futuras, en español) y búsqueda por nombre; tarjetas resumen (actores por semáforo, promedio, registros excluidos); tabla ranking con posición, métricas clave, barra + número de puntaje y semáforo con color **y** texto (Bueno/Regular/Crítico/Sin datos); panel lateral de detalle con desglose de penalizaciones por factor, `registros_excluidos` como indicador de calidad de datos y gráfico de tendencia en SVG propio (sin dependencias nuevas; los meses sin datos cortan la línea). Tabla en tarjetas ≤640 px.
+- **Texto de ayuda** (desplegable) alineado con el código: compras rechazadas = compras con al menos una recepción rechazada; incidentes = alertas de temperatura, humedad o vibración de las unidades del envío dentro de su ventana salida-entrega; umbrales 80/60.
+- El desglose usa las mismas constantes que el backend (`FORMULA` en el modelo): si se cambian en `scorecard_service.py`, hay que actualizarlas también allí.
+
+### Pruebas
+- `npx ng build` OK (solo el aviso de presupuesto de CSS de 4 kB, como otras pantallas; el CSS pesa 4.9 kB). Backend sin cambios: **341 passed**.
+- **No se probó la pantalla en un navegador** (sin navegador automatizable): revisión visual y contraste de cifras contra `/docs` pendiente con `ng serve`. La API que consume está cubierta por los 17 tests de P07.
+
+---
+
 ## 00. REPECHAJE — P07 CU-042 backend (scorecard)
 
 ### Qué se hizo

@@ -207,6 +207,13 @@ export class DashboardController implements OnInit {
           roles.includes('Auditor')
         );
 
+      case 'scorecard':
+        return (
+          roles.includes('AdministradorEmpresa') ||
+          roles.includes('GestorOperaciones') ||
+          roles.includes('Auditor')
+        );
+
       case 'certificates':
         return (
           roles.includes('AdministradorEmpresa') ||
