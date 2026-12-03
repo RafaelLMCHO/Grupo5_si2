@@ -325,3 +325,17 @@ Este documento registra cronológicamente las decisiones arquitectónicas fundam
   3. **Best-effort** como `SalesNotarizationService`: si la red falla o está en modo degradado, la operación de negocio no se revierte y `txhash` queda nulo (error en log).
   4. **Línea de tiempo:** `GET /trace/{term}` agrega, de forma aditiva, eventos `reparacion` (y luego `transferencia`) construidos desde esas tablas; el campo `tipoevento` de la respuesta es un string, no el enum.
 * **Consecuencias:** Cero cambios de esquema en tablas existentes. Contrapartida: estos anclajes no aparecen en `registroblockchain` ni en los endpoints de verificación de CU-033 (que operan sobre eventos); su hash se verifica con el `payloadhash` guardado.
+
+---
+
+### ADR-019: Scorecard de proveedores y transportistas calculado en vivo, sin tablas nuevas
+
+* **Estado:** Aceptado
+* **Fecha:** 2026-12-03
+* **Contexto:** CU-042 necesita puntaje, semáforo, ranking y tendencia por proveedor y transportista. Se podía materializar el puntaje en una tabla (snapshots mensuales) o calcularlo al consultar.
+* **Decisión:**
+  1. **Cálculo en vivo** con agregaciones SQL (`GROUP BY` por actor y, para la tendencia, por mes) sobre `compra`, `recepcioncompra`, `envio` y `alerta`. No hay tablas ni columnas nuevas, así que no hay datos que sincronizar ni migración que desplegar.
+  2. **Fórmulas como funciones puras y constantes nombradas** en `scorecard_service.py` (pesos, tolerancia de 7 días, topes y umbrales 80/60), para poder explicarlas y cambiarlas en un solo lugar.
+  3. **Calidad de datos visible:** los registros con fechas inválidas se excluyen y se informan en `registros_excluidos`; sin base de cálculo el resultado es `sin_datos` (nunca 0 ni 100).
+  4. **Incidentes de transporte por inferencia:** `eventotrazabilidad` no referencia al envío, así que se vinculan alertas de condiciones por `eventounidad → enviounidad` dentro de la ventana salida-entrega.
+* **Consecuencias:** Resultados siempre consistentes con los datos reales y cero riesgo de despliegue. Contrapartida: el costo crece con el volumen de compras/envíos del rango (acotado a 36 meses); si llegara a ser lento habría que materializar snapshots. La tendencia histórica refleja los datos actuales, no una "foto" del pasado.

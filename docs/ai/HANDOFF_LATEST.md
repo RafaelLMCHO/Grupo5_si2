@@ -8,6 +8,26 @@
 
 ---
 
+## 00. REPECHAJE — P07 CU-042 backend (scorecard)
+
+### Qué se hizo
+- **API de solo lectura** `GET /api/v1/reports/scorecard/providers|carriers?desde&hasta&q` (ranking completo, sin paginar: son pocos actores por empresa) y `GET /reports/scorecard/{providers|carriers}/{idactor}` (métricas + tendencia mensual con `null` en meses sin datos). Rango por defecto: 12 meses; máximo 36 (400 si se excede o `desde > hasta`). Roles: SuperAdministrador, AdministradorEmpresa, GestorOperaciones, Auditor (403 al resto). Actor de otra empresa o de otro tipo → 404.
+- **Archivos:** `p7_reportes/controllers/cu042_scorecard/{scorecard_service,scorecard_controller}.py`, `p7_reportes/views/cu042_scorecard/scorecard_views.py`, router registrado en `p7_reportes/router.py`, `tests/test_cu042_scorecard.py` (17 tests). **Sin tablas ni columnas nuevas** (ADR-019).
+- **Agregación en SQL** (una consulta por métrica con `GROUP BY`); un test cuenta consultas y comprueba que no crecen con el número de actores.
+
+### Revisión de datos reales (límites encontrados)
+- `compra` no tiene fecha prometida: el retraso del proveedor es `fecharecepcion::date − fechacompra`.
+- "Compra rechazada" = compra con al menos una recepción en estado `rechazada` (el estado de compra no tiene ese valor). Compras `cancelada` no cuentan.
+- `eventotrazabilidad` **no guarda `idenvio`**: los incidentes del transportista se infieren por alertas `temperatura|humedad|vibracion` ligadas por `eventounidad → enviounidad` a unidades del envío y detectadas entre salida y entrega. Si una unidad viaja en dos envíos con ventanas superpuestas podría contarse dos veces (caso raro).
+- Solo cuentan envíos `entregado`. El mes de la tendencia de transportistas es el de `fechasalida`; el de proveedores, el de `fechacompra`.
+- Excluidos (`registros_excluidos`): compras con fecha futura, recepciones anteriores a la compra o futuras; envíos sin fechas completas, con `fechaentrega < fechasalida` o con fechas futuras.
+- `retraso_promedio_dias` = promedio sobre los envíos tardíos (no sobre todos), para no penalizar dos veces lo ya penalizado por `pct_entregas_a_tiempo`. Proveedor sin recepciones aún: no se penaliza demora.
+
+### Pruebas
+- Suite backend: **341 passed** (blacktest local). No se tocó Angular ni Flutter.
+
+---
+
 ## 00. REPECHAJE — P06 CU-041 web
 
 ### Qué se hizo (CU-041 web)
