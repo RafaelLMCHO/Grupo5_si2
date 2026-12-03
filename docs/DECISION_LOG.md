@@ -311,3 +311,17 @@ Este documento registra cronológicamente las decisiones arquitectónicas fundam
   3. **El bloqueo por robo/pérdida se calcula** consultando `reporterobo` (estado `activo`); el estado de `unidadproducto` no cambia.
   4. Migración única `e2f3a4b5c6d7`, idempotente (`has_table`), encadenada a `d1e2f3a4b5c6`; `downgrade` borra en orden inverso de FKs.
 * **Consecuencias:** Migración segura en producción y reversible; la regla "un solo dueño abierto" la impone la base de datos, no solo el código. Pruebas en `tests/test_migracion_repechaje.py`.
+
+---
+
+### ADR-018: Anclaje en blockchain de reparaciones y transferencias sin tocar el enum de eventos
+
+* **Estado:** Aceptado
+* **Fecha:** 2026-12-03
+* **Contexto:** CU-041 (reparación entregada) y CU-043 (transferencia aceptada) deben anclarse en blockchain. `eventotrazabilidad.tipoevento` es un enum cerrado de PostgreSQL (`tipo_evento_enum`: fabricacion … venta, devolucion, retiro) sin un valor genérico utilizable, y `registroblockchain.idevento` es una FK obligatoria a esa tabla. Modificar el enum en Supabase/Railway es riesgoso e irreversible.
+* **Decisión:**
+  1. **No se crea `EventoTrazabilidad` ni se altera el enum.** El hash se ancla directamente en el contrato (`BlockchainRegistryService.anchor_hash`, que reutiliza `registerEvent` con el tipo como string) y el `txhash`/`payloadhash` se guardan en la propia fila (`ordenservicio`, `transferenciapropiedad`; columnas ya previstas en P02).
+  2. **eventId del contrato sin colisiones:** el contrato rechaza un eventId repetido, por eso se reservan rangos: reparaciones `2_000_000_000 + idorden`, transferencias `3_000_000_000 + idtransferencia` (`record_notarization_service.py`).
+  3. **Best-effort** como `SalesNotarizationService`: si la red falla o está en modo degradado, la operación de negocio no se revierte y `txhash` queda nulo (error en log).
+  4. **Línea de tiempo:** `GET /trace/{term}` agrega, de forma aditiva, eventos `reparacion` (y luego `transferencia`) construidos desde esas tablas; el campo `tipoevento` de la respuesta es un string, no el enum.
+* **Consecuencias:** Cero cambios de esquema en tablas existentes. Contrapartida: estos anclajes no aparecen en `registroblockchain` ni en los endpoints de verificación de CU-033 (que operan sobre eventos); su hash se verifica con el `payloadhash` guardado.

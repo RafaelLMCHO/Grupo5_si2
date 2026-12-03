@@ -25,6 +25,7 @@ from app.views.cu016_codigos_qr.public_trace_views import (
     TraceEventoInfo,
     TraceAlertaRobo,
 )
+from app.packages.p5_comercial.models.cu041_reparaciones.orden_servicio import OrdenServicio
 from app.packages.p4_trazabilidad.controllers.cu044_dispositivos_reportados.stolen_device_service import (
     buscar_reporte_activo,
 )
@@ -181,6 +182,25 @@ class PublicTraceController:
             )
             for ev, ub, a_orig, a_dest, rb in db.execute(stmt_ev).all()
         ]
+
+        # CU-041: las reparaciones entregadas aparecen en la linea de tiempo (sin falla ni costos)
+        for orden in db.execute(
+            select(OrdenServicio).where(
+                OrdenServicio.idunidad == unit.idunidad,
+                OrdenServicio.estado == "entregado",
+                OrdenServicio.fechaentrega.is_not(None),
+            )
+        ).scalars().all():
+            eventos.append(TraceEventoInfo(
+                fechahora=orden.fechaentrega,
+                tipoevento="reparacion",
+                descripcion="Reparación en servicio técnico",
+                estadoverificacion="verificado" if orden.txhash else "pendiente",
+                payloadhash=orden.payloadhash,
+                txhash=orden.txhash,
+                blockchain_estado="confirmado" if orden.txhash else None,
+            ))
+        eventos.sort(key=lambda ev: ev.fechahora)
 
         # CU-044: aviso publico si el equipo esta reportado (puede ser de otra empresa);
         # solo se exponen tipo y fecha, nunca datos personales.

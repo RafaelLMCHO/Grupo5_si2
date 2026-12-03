@@ -64,4 +64,25 @@ class PushGateway:
         return len(idut_list)
 
 
+    @staticmethod
+    def notify_user(
+        db: Session,
+        idusuariotenant: int,
+        titulo: str,
+        contenido: str,
+        enlaceaccion: Optional[str] = None,
+    ) -> None:
+        """Notificación in-app dirigida a un solo usuario de la empresa."""
+        db.add(
+            Notificacion(
+                idusuariotenant=idusuariotenant,
+                titulo=titulo[:100],
+                contenido=contenido,
+                leida=False,
+                fechaenvio=datetime.utcnow(),
+                enlaceaccion=enlaceaccion,
+            )
+        )
+
+
 push_gateway = PushGateway()

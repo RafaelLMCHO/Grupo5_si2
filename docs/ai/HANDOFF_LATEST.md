@@ -8,6 +8,26 @@
 
 ---
 
+## 00. REPECHAJE — P05 CU-041 backend
+
+### Qué se hizo (CU-041 backend, paquete P5)
+- **API `/api/v1/repairs`** (`controllers|views/cu041_reparaciones/`, registrada en `p5_comercial/router.py`): `POST` (código `OS-AAAA-NNNNNN` por empresa, detecta garantía vigente → `cubiertagarantia`, costo 0; 409 orden abierta; 400 unidad no vendida; 404 unidad de otra empresa), `GET` paginado con filtros (`estado`, `cubiertagarantia`, `q`, `desde`, `hasta`), `GET /{id}` (repuestos, garantía, total), `PATCH /{id}/status` (transiciones válidas, diagnóstico obligatorio al salir de `en_diagnostico`, `fechaentrega` obligatoria y no futura), `POST/DELETE /{id}/parts` (recalcula costo), `GET /mine` (Consumidor), `GET /api/v1/units/{id}/repairs`.
+- **`unidad_tiene_reparacion_abierta(db, unidad)`** en `repair_service.py` (lo usará CU-043).
+- **Dueño de la unidad:** nuevo seam `app/services/unit_ownership_service.py` (`dueno_actual_id`: fila abierta de `propietariounidad` o, si no existe, la última venta).
+- **`/repairs/mine`:** misma identidad que CU-028 (actor de la empresa con el correo del usuario; reutiliza `_resolve_cliente`).
+- **Blockchain (decisión importante, ADR-018):** `tipoevento` es un enum cerrado de PostgreSQL sin valor utilizable ('reparacion' no existe). En vez de modificarlo, se ancla el hash directo en el contrato (`BlockchainRegistryService.anchor_hash`, eventId en rango reservado 2.000.000.000+) y se guarda `txhash/payloadhash` en la orden, best-effort. Servicio reutilizable `record_notarization_service.py` (lo usará CU-043).
+- **Línea de tiempo:** `/trace/{term}` agrega eventos `reparacion` (órdenes `entregado`), sin falla ni costos.
+- **Notificación:** al pasar a `listo`, `PushGateway.notify_user` (nuevo, aditivo) avisa al cliente. Mutaciones auditadas por el middleware.
+- **Regla de costo:** si no hay garantía, agregar/quitar repuestos recalcula `costousd` = suma de repuestos; el `costousd` del PATCH permite fijar un monto distinto (p. ej. con mano de obra) hasta el próximo cambio de repuestos.
+
+### Pruebas
+`tests/test_cu041_reparaciones.py` (15; anclaje mockeado para éxito y fallo). Suite completa: **324 passed, 0 failed**.
+
+### Para P06
+Respuesta de orden: `idorden, codigoorden, idunidad, numeroserie, modelo, idcliente, clientenombre, fechaingreso, fechaestimada, fechaentrega, estado, descripcionfalla, diagnostico, costousd, cubiertagarantia, idgarantia, garantia{}, totalrepuestosusd, txhash, payloadhash, repuestos[]`. El listado viene sin `repuestos`.
+
+---
+
 ## 00. REPECHAJE — P04 CU-044 web
 
 ### Qué se hizo (CU-044 web)

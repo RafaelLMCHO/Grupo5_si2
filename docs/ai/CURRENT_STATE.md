@@ -2,7 +2,7 @@
 
 > **Documento:** Snapshot Técnico y Contexto Operativo para Agentes de IA  
 > **Ubicación:** `docs/ai/CURRENT_STATE.md`  
-> **Última Actualización:** 2026-12-03 (Repechaje P04: pantalla web CU-044 y franja de alerta en verificación pública; build OK, suite local 309 passed.)  
+> **Última Actualización:** 2026-12-03 (Repechaje P05: API CU-041 reparaciones con garantía, anclaje blockchain y línea de tiempo; suite local 324 passed.)  
 > **Branch Principal:** `Rafael` (Repositorio `https://github.com/RafaelLMCHO/Grupo5_si2.git`)
 
 ---
@@ -55,7 +55,8 @@
 
 * **CU-044 (backend + web listos):** pantalla `/stolen-devices` y franja `alerta_robo` en `/trace/:uuid` y `/traceability`.
 * **CU-044 backend (P4):** `/api/v1/stolen-devices` (POST, GET, GET /check, GET /{id}, PATCH /{id}/resolve); bloqueo de venta vía `UnitAvailabilityService.assert_not_reported`; campo aditivo `alerta_robo` en `/trace/{term}`.
-* CU-041, CU-042, CU-043: solo esquema por ahora.
+* **CU-041 (backend listo, P5):** `/api/v1/repairs` (POST, GET, GET /mine, GET /{id}, PATCH /{id}/status, POST/DELETE /{id}/parts) y `/api/v1/units/{id}/repairs`; evento `reparacion` en `/trace/{term}`; anclaje directo (ADR-018).
+* CU-042, CU-043: solo esquema por ahora.
 
 Tablas:
 
@@ -65,7 +66,7 @@ Tablas:
 | `transferenciapropiedad`, `propietariounidad` | `TransferenciaPropiedad`, `PropietarioUnidad` | `p5_comercial/models/cu043_transferencias/` | CU-043 |
 | `reporterobo` | `ReporteRobo` | `p4_trazabilidad/models/cu044_dispositivos_reportados/` | CU-044 |
 
-Migración `e2f3a4b5c6d7` (head). Estados como `String` + CHECK (ADR-017). Suite local (`blacktest`): **309 passed**.
+Migración `e2f3a4b5c6d7` (head). Estados como `String` + CHECK (ADR-017). Suite local (`blacktest`): **324 passed**.
 
 ---
 

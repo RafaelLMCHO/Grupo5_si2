@@ -172,17 +172,25 @@ class BlockchainRegistryService:
 
     @staticmethod
     def _send_anchor_transaction(event: EventoTrazabilidad, payloadhash: str) -> Dict[str, Any]:
+        occurred_at = int(event.fechahora.timestamp()) if event.fechahora else 0
+        return BlockchainRegistryService._send_registration(
+            int(event.idevento), payloadhash, int(event.idtenant), occurred_at, str(event.tipoevento)
+        )
+
+    @staticmethod
+    def _send_registration(
+        event_id: int, payloadhash: str, idtenant: int, occurred_at: int, event_type: str
+    ) -> Dict[str, Any]:
         web3 = ethereum_client.get_web3()
         account = ethereum_client.get_account()
         contract = contract_registry.get_contract()
 
-        occurred_at = int(event.fechahora.timestamp()) if event.fechahora else 0
         tx = contract.functions.registerEvent(
-            int(event.idevento),
+            int(event_id),
             BlockchainRegistryService._to_bytes32(payloadhash),
-            int(event.idtenant),
-            occurred_at,
-            str(event.tipoevento),
+            int(idtenant),
+            int(occurred_at),
+            str(event_type),
             "",
         ).build_transaction(
             {
@@ -204,6 +212,22 @@ class BlockchainRegistryService:
             "block_number": receipt.blockNumber,
             "status": receipt.status,
         }
+
+    def anchor_hash(
+        self, event_id: int, payloadhash: str, idtenant: int, occurred_at: datetime, event_type: str
+    ) -> Optional[str]:
+        """Ancla un hash que NO es un `EventoTrazabilidad` (p. ej. una reparación o una transferencia).
+
+        El tipo de evento de la tabla `eventotrazabilidad` es un enum de PostgreSQL cerrado, por eso
+        estos registros guardan su `txhash` en su propia tabla. Devuelve el txhash, o None si la
+        red no está lista (modo degradado). Lanza excepción si la red está lista pero falla.
+        """
+        if not self.is_ready():
+            return None
+        info = self._send_registration(
+            event_id, payloadhash, idtenant, int(occurred_at.timestamp()), event_type
+        )
+        return info["tx_hash"]
 
     # ── Consulta y verificación (T045) ─────────────────────────────────────
     def verify_event(self, db: Session, event: EventoTrazabilidad) -> Dict[str, Any]:

@@ -9,6 +9,7 @@
 
 ## 0. Cola Inmediata de Correcciones Post-Pruebas Web (2026-12-02)
 
+- [x] **Repechaje P05 CU-041 backend:** API CU-041, anclaje best-effort (ADR-018) y línea de tiempo (324 tests verdes).
 - [x] **Repechaje P04 CU-044 web:** pantalla web CU-044 y alerta en verificación pública (build OK).
 - [x] **Repechaje P03 CU-044 backend:** API CU-044, bloqueo de venta y alerta en trazabilidad pública (309 tests verdes).
 - [x] **Repechaje P02 tablas nuevas:** migración y modelos de las 5 tablas (295 tests verdes).
