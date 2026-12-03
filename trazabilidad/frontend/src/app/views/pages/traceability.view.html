@@ -86,7 +86,7 @@
               <div class="timeline-dot"></div>
               <div class="timeline-body">
                 <div class="timeline-header">
-                  <span class="timeline-type">{{ ev.tipoevento }}</span>
+                  <span class="timeline-type">{{ etiquetaEvento(ev.tipoevento) }}</span>
                   <span class="timeline-date">{{ ev.fechahora | date: 'short' }}</span>
                 </div>
                 @if (ev.descripcion) {

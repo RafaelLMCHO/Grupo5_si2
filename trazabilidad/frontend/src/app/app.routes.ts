@@ -31,6 +31,7 @@ import { AfterSalesManagementController } from './controllers/pages/after-sales-
 import { ReportingController } from './controllers/pages/reporting.controller';
 import { QuotasManagementController } from './controllers/pages/quotas-management.controller';
 import { BillingManagementController } from './controllers/pages/billing-management.controller';
+import { RepairManagementController } from './controllers/pages/repair-management.controller';
 import { StolenDeviceManagementController } from './controllers/pages/stolen-device-management.controller';
 import { PaymentSuccessController } from './controllers/pages/payment-success.controller';
 import { PaymentCancelController } from './controllers/pages/payment-cancel.controller';
@@ -70,6 +71,7 @@ export const routes: Routes = [
   { path: 'post-sales', component: AfterSalesManagementController, canActivate: [authGuard, roleGuard(['AdministradorEmpresa', 'GestorVentasPostventa'])] },
   { path: 'reports', component: ReportingController, canActivate: [authGuard, roleGuard(['AdministradorEmpresa', 'GestorOperaciones', 'GestorVentasPostventa', 'Auditor'])] },
   { path: 'quotas', component: QuotasManagementController, canActivate: [authGuard, roleGuard(['SuperAdministrador', 'AdministradorEmpresa', 'GestorOperaciones', 'GestorVentasPostventa', 'Auditor'])] },
+  { path: 'repairs', component: RepairManagementController, canActivate: [authGuard, roleGuard(['SuperAdministrador', 'AdministradorEmpresa', 'GestorOperaciones', 'GestorVentasPostventa', 'Auditor'])] },
   { path: 'stolen-devices', component: StolenDeviceManagementController, canActivate: [authGuard, roleGuard(['SuperAdministrador', 'AdministradorEmpresa', 'GestorOperaciones', 'GestorVentasPostventa', 'Auditor'])] },
   { path: 'billing', component: BillingManagementController, canActivate: [authGuard, roleGuard(['SuperAdministrador', 'AdministradorEmpresa'])] },
   { path: 'pagos/exitoso', component: PaymentSuccessController, canActivate: [authGuard] },

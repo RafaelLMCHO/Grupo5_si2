@@ -323,7 +323,8 @@ def cambiar_estado(
         if payload.fechaentrega is None:
             raise HTTPException(status_code=400, detail="La fecha de entrega es obligatoria al entregar el equipo.")
         validar_fecha_no_futura(payload.fechaentrega, "fecha de entrega")
-        if payload.fechaentrega < orden.fechaingreso.replace(microsecond=0):
+        # Se compara al minuto: la pantalla envía la hora sin segundos
+        if payload.fechaentrega.replace(second=0, microsecond=0) < orden.fechaingreso.replace(second=0, microsecond=0):
             raise HTTPException(status_code=400, detail="La fecha de entrega no puede ser anterior al ingreso.")
         orden.fechaentrega = payload.fechaentrega
 

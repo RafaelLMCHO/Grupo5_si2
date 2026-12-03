@@ -8,6 +8,22 @@
 
 ---
 
+## 00. REPECHAJE — P06 CU-041 web
+
+### Qué se hizo (CU-041 web)
+- **Archivos nuevos:** `models/repair.model.ts`, `controllers/services/repair.service.ts`, `controllers/pages/repair-management.controller.ts`, `views/pages/repair-management.view.html|css`.
+- **Ruta propia `/repairs`** (guard: SuperAdministrador, AdministradorEmpresa, GestorOperaciones, GestorVentasPostventa, Auditor) y botón "Servicio Técnico (CU-041)" en el dashboard junto a Postventa. **Por qué no una pestaña de `post-sales`:** esa pantalla solo la ven AdministradorEmpresa y GestorVentasPostventa, usa listas sin paginar y comparte CSS con ventas; CU-041 necesita GestorOperaciones y Auditor, paginación real y su propio detalle, así que una ruta independiente es más limpia.
+- **Pantalla:** listado paginado (`<app-pagination-bar>`) con filtros (estado, garantía, código/serie/IMEI, rango de fechas) y badges por estado; modal "Nueva orden" con `<app-unit-autocomplete>` que al elegir la unidad consulta la garantía (`/warranties/units/{id}/current`) y avisa si está vigente, vencida, no existe o no se pudo consultar (GestorOperaciones no puede ver garantías: el backend la detecta igual al crear); detalle con indicador de pasos, solo la siguiente transición válida + "Rechazar" (hasta diagnóstico), pide diagnóstico/costo/fecha-hora de entrega en el paso que corresponde, repuestos alta/baja con total y costo al cliente, `txhash` abreviado con botón Copiar. Auditor sin botones de escritura. Tabla en tarjetas ≤640 px.
+- **Línea de tiempo:** las reparaciones entregadas ya llegan en `/trace` (P05); `public-trace` y `traceability` muestran la etiqueta "🛠️ Reparación" (método `etiquetaEvento`).
+- **Backend (ajuste):** la validación "entrega no anterior al ingreso" ahora compara al minuto (la pantalla envía la hora sin segundos).
+
+### Pruebas
+- `npx ng build` OK (solo warnings de presupuesto de CSS ya habituales; el CSS de la pantalla se compactó para no pasar el límite duro de 8 kB).
+- Suite backend: **324 passed**.
+- **Prueba manual (API real, backend local sobre `blacktest`, `ventas@istore.com`):** venta de 2 unidades → garantía a una → orden con garantía (`cubierta=true`, costo 0 aun con repuesto de $120) y orden sin garantía (costo $120) → recorrido recibido → diagnóstico → reparación → listo → entregado → ambas aparecen como `reparacion` en `/trace` y en el historial de la unidad. `txhash` queda nulo porque la blockchain está en modo degradado en local (esperado). **No se probó la pantalla en un navegador** (sin navegador automatizable aquí): revisión visual pendiente con `ng serve`.
+
+---
+
 ## 00. REPECHAJE — P05 CU-041 backend
 
 ### Qué se hizo (CU-041 backend, paquete P5)

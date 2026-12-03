@@ -198,6 +198,7 @@ export class DashboardController implements OnInit {
           roles.includes('Auditor')
         );
 
+      case 'repairs':
       case 'stolen-devices':
         return (
           roles.includes('AdministradorEmpresa') ||

@@ -20,6 +20,11 @@ export class PublicTraceController implements OnInit {
   private route = inject(ActivatedRoute);
 
   readonly fechaAlerta = formatDateOnly;
+
+  /** Etiqueta legible del tipo de evento (los tipos sin etiqueta propia se muestran tal cual). */
+  etiquetaEvento(tipo: string): string {
+    return tipo === 'reparacion' ? '🛠️ Reparación' : tipo;
+  }
   trace = signal<PublicTraceResponse | null>(null);
   certificate = signal<UnitCertificateResponse | null>(null);
   isLoading = signal<boolean>(true);
