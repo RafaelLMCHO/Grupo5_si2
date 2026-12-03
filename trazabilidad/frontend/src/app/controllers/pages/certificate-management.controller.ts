@@ -3,22 +3,19 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { CertificateService } from '../services/certificate.service';
-import { UnitService } from '../services/unit.service';
+import { UnitAutocompleteController } from '../shared/unit-autocomplete.controller';
 import { DigitalCertificateResponse, UnitCertificateResponse } from '../../models/certificate.model';
 
 @Component({
   selector: 'app-certificate-management',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, UnitAutocompleteController],
   templateUrl: '../../views/pages/certificate-management.view.html',
   styleUrls: ['../../views/pages/certificate-management.view.css']
 })
 export class CertificateManagementController implements OnInit {
   private certificateService = inject(CertificateService);
-  private unitService = inject(UnitService);
   private route = inject(ActivatedRoute);
-
-  units = this.unitService.unitsSignal;
 
   selectedUnidad = signal<number | null>(null);
   certificate = signal<UnitCertificateResponse | null>(null);
@@ -35,7 +32,6 @@ export class CertificateManagementController implements OnInit {
   successMessage = signal<string>('');
 
   ngOnInit(): void {
-    this.unitService.getUnits('', '', undefined, 0, 100).subscribe();
     const unidadParam = this.route.snapshot.queryParamMap.get('unidad');
     if (unidadParam) {
       this.selectedUnidad.set(Number(unidadParam));

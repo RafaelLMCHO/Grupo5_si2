@@ -11,13 +11,25 @@
     @if (successMessage()) { <div class="alert-success">{{ successMessage() }}</div> }
     @if (errorMessage()) { <div class="alert-error">{{ errorMessage() }}</div> }
 
+    @if (isSuperAdmin() && tenants().length > 0) {
+      <div class="filter-bar" style="margin-bottom:1rem">
+        <label>Empresa (Tenant)
+          <select [ngModel]="selectedTenantId()" (ngModelChange)="onTenantChange($event)">
+            @for (t of tenants(); track t.idtenant) {
+              <option [ngValue]="t.idtenant">{{ t.nombre }} (#{{ t.idtenant }})</option>
+            }
+          </select>
+        </label>
+      </div>
+    }
+
     @if (cuotas(); as q) {
       <div class="card" style="margin-bottom:1rem">
         <div class="card-head">
-          <strong>{{ q.plan }} · {{ q.estado_suscripcion }}</strong>
+          <strong>{{ q.plan }} · {{ q.estado_suscripcion | uppercase }}</strong>
           <span class="badge">Periodo {{ q.periodo }}</span>
         </div>
-        <p class="muted">Tenant {{ q.idtenant }} · Actualizado {{ q.actualizadoen || '—' }}</p>
+        <p class="muted">{{ tenantLabel(q.idtenant) }} · Actualizado {{ formatFecha(q.actualizadoen) }}</p>
       </div>
 
       <div class="grid">
@@ -29,10 +41,11 @@
                 {{ e.value.excedido ? 'Excedido' : 'Disponible' }}
               </span>
             </div>
+            <p class="muted">{{ formatRegla(e.key) }}</p>
             <p class="muted">Permitido: {{ e.value.permitido ?? 'Ilimitado' }}</p>
             <p class="muted">Usado: {{ e.value.usado }} · Disponible: {{ e.value.disponible ?? 'Ilimitado' }}</p>
             <div style="background:#0f172a;border-radius:999px;height:8px;overflow:hidden;margin-top:.5rem">
-              <div [style.width.%]="e.value.permitido ? (e.value.usado / e.value.permitido) * 100 : 0"
+              <div [style.width.%]="e.value.permitido ? (e.value.usado / e.value.permitido > 1 ? 100 : (e.value.usado / e.value.permitido) * 100) : 0"
                    [style.background]="e.value.excedido ? '#dc2626' : '#38bdf8'" style="height:100%"></div>
             </div>
           </div>
@@ -42,7 +55,7 @@
       <div class="filter-bar" style="margin-top:1.25rem">
         <label>Concepto
           <select [(ngModel)]="concepto">
-            @for (c of conceptos; track c) { <option [value]="c">{{ c }}</option> }
+            @for (c of conceptos; track c) { <option [value]="c">{{ formatConcepto(c) }}</option> }
           </select>
         </label>
         <label>Cantidad <input type="number" min="1" [(ngModel)]="cantidad" /></label>

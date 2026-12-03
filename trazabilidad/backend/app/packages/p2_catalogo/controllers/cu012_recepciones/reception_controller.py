@@ -1,5 +1,5 @@
-from typing import Optional, List
-from fastapi import APIRouter, Depends, HTTPException, Request, Query, status
+from typing import Optional, List, Union
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, Query, status
 from sqlalchemy.orm import Session
 from sqlalchemy import select, func, cast, String
 
@@ -19,6 +19,7 @@ from app.controllers.cu004_autenticacion.auth_controller import get_current_user
 from app.controllers.shared import get_bolivia_now, get_client_ip, require_roles
 from app.views.cu012_recepciones.reception_views import (
     RecepcionResponse,
+    RecepcionListResponse,
     RecepcionFullResponse,
     RecepcionCreate,
     RecepcionEstadoUpdate,
@@ -222,8 +223,9 @@ class ReceptionController:
         estado: Optional[str] = None,
         idcompra: Optional[int] = None,
         skip: int = 0,
-        limit: int = 50
-    ) -> List[RecepcionResponse]:
+        limit: int = 50,
+        include_total: bool = False
+    ):
         tenant_id = ReceptionController._tenant_id(current_user)
 
         query = (
@@ -241,17 +243,22 @@ class ReceptionController:
         if idcompra:
             query = query.where(RecepcionCompra.idcompra == idcompra)
 
+        total = db.execute(select(func.count()).select_from(query.subquery())).scalar_one()
+
         query = query.order_by(RecepcionCompra.idrecepcion.desc()).offset(skip).limit(limit)
         recepciones = list(db.execute(query).scalars().all())
 
         compras, ubicaciones, totales = ReceptionController._contexto_recepciones(db, recepciones)
 
-        return [
+        items = [
             ReceptionController._serializar(
                 r, compras, ubicaciones, int(totales.get(r.idrecepcion, 0))
             )
             for r in recepciones
         ]
+        if include_total:
+            return items, total
+        return items
 
     @staticmethod
     def get_recepcion(db: Session, current_user: User, idrecepcion: int) -> RecepcionFullResponse:
@@ -403,6 +410,17 @@ class ReceptionController:
 
         lineas = ReceptionController._validar_detalles(db, body)
         ahora = get_bolivia_now()
+
+        total_esperado = sum(esp for _, esp, _ in lineas)
+        total_recibido = sum(rec for _, _, rec in lineas)
+        if estado == "completa" and total_recibido < total_esperado:
+            estado = "parcial"
+
+        if estado != "rechazada":
+            unidades_a_crear = sum(recibido for _, _, recibido in lineas if recibido > 0)
+            if unidades_a_crear > 0:
+                from app.packages.p8_suscripciones.controllers.cu038_cuotas.quota_controller import QuotaController
+                QuotaController.enforce_quota(db, tenant_id, "unidadesregistradas", unidades_a_crear)
 
         recepcion = RecepcionCompra(
             idcompra=body.idcompra,
@@ -578,17 +596,25 @@ class ReceptionController:
 
 
 # Rutas FastAPI
-@router.get("", response_model=List[RecepcionResponse])
+@router.get("", response_model=Union[RecepcionListResponse, List[RecepcionResponse]])
 def list_recepciones_route(
+    response: Response,
     estado: Optional[str] = Query(None, description="Filtrar por estado de la recepcion (pendiente, parcial, completa, rechazada)"),
     idcompra: Optional[int] = Query(None, description="Filtrar recepciones de una orden de compra"),
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=100),
+    paginated: bool = Query(False, description="Si es true, devuelve {total, items}"),
     db: Session = Depends(get_db),
     current_user: User = Depends(requires_recepcion_management)
 ):
     """Listar recepciones de mercancia del tenant (CU-012)."""
-    return ReceptionController.list_recepciones(db, current_user, estado, idcompra, skip, limit)
+    items, total = ReceptionController.list_recepciones(
+        db, current_user, estado, idcompra, skip, limit, include_total=True
+    )
+    response.headers["X-Total-Count"] = str(total)
+    if paginated:
+        return RecepcionListResponse(total=total, items=items)
+    return items
 
 
 @router.get("/{idrecepcion}", response_model=RecepcionFullResponse)

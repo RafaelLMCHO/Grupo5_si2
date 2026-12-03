@@ -33,7 +33,7 @@
                 [style.borderColor]="uuidInput() === u.uuidpublico ? '#38bdf8' : '#334155'"
                 style="color: #cbd5e1; border: 1px solid #334155; padding: 0.35rem 0.75rem; border-radius: 20px; font-size: 0.78rem; cursor: pointer; transition: all 0.2s;"
               >
-                🏷️ S/N: {{ u.numeroserie }} {{ u.variante?.sku ? '(' + u.variante?.sku + ')' : '' }}
+                🏷️ S/N: {{ u.numeroserie }} {{ u.variante?.sku ? '(' + u.variante?.sku + ')' : '' }} · {{ u.total_eventos ?? 0 }} eventos{{ u.estado === 'vendido' ? ' · vendido' : '' }}
               </button>
             }
           }
@@ -88,6 +88,20 @@
                   @if (ev.actor_origen) { <span>De: {{ ev.actor_origen.nombre }}</span> }
                   @if (ev.actor_destino) { <span>A: {{ ev.actor_destino.nombre }}</span> }
                 </div>
+                @if (ev.txhash || ev.payloadhash) {
+                  <div class="timeline-meta" style="margin-top: 0.35rem; font-size: 0.75rem; color: #34d399; display: flex; flex-wrap: wrap; gap: 0.75rem;">
+                    @if (ev.txhash) {
+                      <span [title]="'Tx Hash Blockchain: ' + ev.txhash">
+                        ⛓️ Tx: {{ ev.txhash.slice(0, 12) }}...{{ ev.txhash.slice(-6) }}@if (ev.blocknumber) { (Bloque #{{ ev.blocknumber }}) }
+                      </span>
+                    }
+                    @if (ev.payloadhash) {
+                      <span style="color: #94a3b8;" [title]="'SHA-256: ' + ev.payloadhash">
+                        🔒 Hash: {{ ev.payloadhash.slice(0, 12) }}...
+                      </span>
+                    }
+                  </div>
+                }
               </div>
             </div>
           } @empty {
@@ -96,9 +110,15 @@
         </div>
 
         <div class="trace-actions">
-          <button class="btn-secondary" (click)="verCertificado()" [disabled]="isLoadingCert()">
-            {{ isLoadingCert() ? 'Cargando...' : 'Ver Certificado Público' }}
-          </button>
+          @if (t.uuidpublico) {
+            <a [routerLink]="['/trace', t.uuidpublico]" target="_blank" rel="noopener noreferrer" class="btn-secondary">
+              Ver Certificado Público
+            </a>
+          } @else {
+            <button type="button" class="btn-secondary" (click)="verCertificado()">
+              Ver Certificado Público
+            </button>
+          }
         </div>
       </div>
     }

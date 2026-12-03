@@ -16,6 +16,34 @@ def get_bolivia_now() -> datetime:
     return datetime.now(timezone(timedelta(hours=-4))).replace(tzinfo=None)
 
 
+def _a_hora_bolivia(fecha: datetime) -> datetime:
+    """Normaliza una fecha (naive o con tz) a la hora local de Bolivia."""
+    if fecha.tzinfo is not None:
+        return fecha.astimezone(timezone(timedelta(hours=-4))).replace(tzinfo=None)
+    return fecha
+
+
+def validar_fecha_no_futura(
+    fecha: Optional[datetime],
+    campo: str = "fecha",
+    ahora: Optional[datetime] = None,
+) -> Optional[datetime]:
+    """Rechaza fechas posteriores a ``ahora`` (hora de Bolivia).
+
+    Los seeds ya no generan fechas futuras; esta validacion cierra la puerta
+    a que un cliente REST registre eventos o ventas con fechas futuras.
+    """
+    if fecha is None:
+        return None
+    ahora = ahora or get_bolivia_now()
+    if _a_hora_bolivia(fecha) > ahora:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"La {campo} no puede estar en el futuro.",
+        )
+    return fecha
+
+
 def get_client_ip(request: Request) -> str:
     """Obtiene la IP real del cliente, respetando el proxy inverso."""
     return (

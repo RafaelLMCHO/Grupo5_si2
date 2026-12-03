@@ -35,7 +35,7 @@ export class PublicTraceController implements OnInit {
       next: (res) => {
         this.trace.set(res);
         this.isLoading.set(false);
-        this.loadCertificate(uuid);
+        this.loadCertificate(res.uuidpublico || uuid);
       },
       error: () => {
         this.isLoading.set(false);

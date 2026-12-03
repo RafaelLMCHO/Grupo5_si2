@@ -38,7 +38,7 @@ export class TraceabilityController implements OnInit {
       this.consultar();
     }
 
-    this.unitService.getUnits('', '', undefined, 0, 10).subscribe({
+    this.unitService.getUnits('', '', undefined, 0, 10, true, 'eventos').subscribe({
       next: (res) => {
         if (!this.uuidInput() && res.items.length > 0) {
           const firstWithUuid = res.items.find(u => u.uuidpublico) || res.items[0];
@@ -59,7 +59,7 @@ export class TraceabilityController implements OnInit {
   consultar(): void {
     const uuid = this.uuidInput().trim();
     if (!uuid) {
-      this.errorMessage.set('Ingrese el UUID público de la unidad.');
+      this.errorMessage.set('Ingrese el Número de Serie, IMEI o UUID público de la unidad.');
       return;
     }
     this.errorMessage.set('');
@@ -80,8 +80,14 @@ export class TraceabilityController implements OnInit {
 
   verCertificado(): void {
     const uuid = this.trace()?.uuidpublico;
-    if (!uuid) return;
-    window.open(`/trace/${uuid}`, '_blank');
+    if (!uuid) {
+      this.errorMessage.set('Esta unidad no tiene un certificado público disponible.');
+      return;
+    }
+    const win = window.open(`/trace/${encodeURIComponent(uuid)}`, '_blank', 'noopener,noreferrer');
+    if (!win) {
+      this.errorMessage.set(`El navegador bloqueó la pestaña nueva. Puede abrir manualmente /trace/${uuid}`);
+    }
   }
 
   autenticidad(): 'verificado' | 'registrado' | 'sin_datos' {

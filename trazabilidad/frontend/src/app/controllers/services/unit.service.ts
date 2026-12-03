@@ -15,7 +15,15 @@ export class UnitService {
   totalSignal = signal<number>(0);
   loadingSignal = signal<boolean>(false);
 
-  getUnits(search: string = '', estado: string = '', idvariante?: number, skip: number = 0, limit: number = 50): Observable<UnitListResponse> {
+  getUnits(
+    search: string = '',
+    estado: string = '',
+    idvariante?: number,
+    skip: number = 0,
+    limit: number = 50,
+    conEventos?: boolean,
+    sortBy?: string
+  ): Observable<UnitListResponse> {
     this.loadingSignal.set(true);
     let params = new HttpParams()
       .set('skip', skip.toString())
@@ -24,6 +32,8 @@ export class UnitService {
     if (search) params = params.set('search', search);
     if (estado) params = params.set('estado', estado);
     if (idvariante) params = params.set('idvariante', idvariante.toString());
+    if (conEventos !== undefined) params = params.set('con_eventos', String(conEventos));
+    if (sortBy) params = params.set('sort_by', sortBy);
 
     return this.http.get<UnitListResponse>(this.apiUrl, { params }).pipe(
       tap({
@@ -35,6 +45,16 @@ export class UnitService {
         error: () => this.loadingSignal.set(false)
       })
     );
+  }
+
+  /** Búsqueda remota ligera para autocompletados sin mutar el listado principal. */
+  searchUnits(search: string = '', limit: number = 20, idunidad?: number): Observable<UnitListResponse> {
+    let params = new HttpParams()
+      .set('skip', '0')
+      .set('limit', limit.toString());
+    if (search.trim()) params = params.set('search', search.trim());
+    if (idunidad) params = params.set('idunidad', idunidad.toString());
+    return this.http.get<UnitListResponse>(this.apiUrl, { params });
   }
 
   createUnit(data: UnitCreate): Observable<UnitItem> {

@@ -7,7 +7,11 @@ la verificación de integridad por hash, la eliminación y el aislamiento por te
 import hashlib
 import time
 import uuid as uuid_lib
+from datetime import timedelta
 
+from sqlalchemy import select
+from app.controllers.shared import get_bolivia_now
+from app.models.cu005_bitacora.bitacora import Bitacora
 from app.models.cu006_productos_variantes.product import Producto
 from app.models.cu006_productos_variantes.variant import VarianteProducto
 from app.models.cu009_categorias.category import Categoria
@@ -183,6 +187,42 @@ def test_verificar_integridad_documento(client, db_session, setup_test_data, aut
     )
     assert alterado.status_code == 200
     assert alterado.json()["coincide"] is False
+
+    acciones = db_session.execute(
+        select(Bitacora.accion).where(Bitacora.identidad == iddocumento)
+    ).scalars().all()
+    assert "VERIFICAR_DOCUMENTO_INTEGRO" in acciones
+    assert "VERIFICAR_DOCUMENTO_ALTERADO" in acciones
+
+
+def test_filtra_documentos_por_vigencia_y_expone_estado(client, db_session, setup_test_data, auth_headers):
+    t1 = setup_test_data["tenant1"]
+    unidad = _crear_unidad(db_session, t1)
+    hoy = get_bolivia_now().date()
+    datos = [
+        ("Vencido", hoy - timedelta(days=1)),
+        ("Por vencer", hoy + timedelta(days=10)),
+        ("Vigente", hoy + timedelta(days=31)),
+    ]
+    for nombre, vencimiento in datos:
+        response = client.post(
+            f"/api/v1/documents/units/{unidad.idunidad}",
+            json={
+                "nombre": nombre,
+                "urlarchivo": f"https://storage.local/{nombre}.pdf",
+                "tipodocumento": "informe_tecnico",
+                "fechaemision": str(hoy - timedelta(days=2)),
+                "fechavencimiento": str(vencimiento),
+            },
+            headers=auth_headers,
+        )
+        assert response.status_code == 201, response.text
+
+    for vigencia, esperado in (("vencido", "Vencido"), ("por_vencer", "Por vencer"), ("vigente", "Vigente")):
+        response = client.get(f"/api/v1/documents?vigencia={vigencia}", headers=auth_headers)
+        assert response.status_code == 200, response.text
+        assert [item["nombre"] for item in response.json()["items"]] == [esperado]
+        assert response.json()["items"][0]["estado_vigencia"] == vigencia
 
 
 def test_eliminar_documento(client, db_session, setup_test_data, auth_headers):

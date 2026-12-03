@@ -30,6 +30,11 @@ def generate_voice_report(
     tenant_id = resolve_tenant_id(db=db, user=current_user)
     is_super = _es_superadmin(db, current_user)
 
+    from app.packages.p8_suscripciones.controllers.cu038_cuotas.quota_controller import QuotaController
+    QuotaController.enforce_quota(
+        db, tenant_id, "reportesgenerados", 1, auto_consume=True, commit_on_consume=True
+    )
+
     report_dict = process_voice_query(
         db=db,
         tenant_id=tenant_id,

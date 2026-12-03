@@ -384,7 +384,6 @@ def test_ranking_top_10_devuelve_diez_filas_cuando_hay_senal(
 
 
 def test_exportacion_rechaza_reporte_de_otra_empresa(client, setup_test_data, auth_headers):
-    t2 = setup_test_data["tenant2"]
     generado = client.post(
         "/api/v1/ai/voice-report",
         json={"query": "stock disponible"},
@@ -397,11 +396,18 @@ def test_exportacion_rechaza_reporte_de_otra_empresa(client, setup_test_data, au
     assert propio.status_code == 200
     assert propio.content.startswith(b"%PDF")
 
-    cambiado = client.post(
-        f"/api/v1/auth/switch-tenant/{t2.idtenant}", headers=auth_headers
+    # ADR-001: un usuario de otra empresa (sin bypass de SuperAdministrador,
+    # ADR-005) no puede descargar el snapshot generado por la Empresa 1.
+    login_otra = client.post(
+        "/api/v1/auth/login",
+        json={
+            "tenant_slug": "empresa-test-2",
+            "email": "user2@test.com",
+            "password": "OtroPassword@456",
+        },
     )
-    assert cambiado.status_code == 200, cambiado.text
-    headers_otra = {"Authorization": f"Bearer {cambiado.json()['access_token']}"}
+    assert login_otra.status_code == 200, login_otra.text
+    headers_otra = {"Authorization": f"Bearer {login_otra.json()['access_token']}"}
     ajeno = client.get(
         f"/api/v1/ai/reports/{report_id}/export?format=pdf", headers=headers_otra
     )

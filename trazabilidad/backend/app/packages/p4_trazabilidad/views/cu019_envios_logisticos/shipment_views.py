@@ -67,3 +67,10 @@ class EnvioEstadoUpdate(BaseModel):
     estado: str = Field(..., description="Nuevo estado: preparacion, en_transito, entregado, retrasado o cancelado")
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class EnvioListResponse(BaseModel):
+    total: int
+    items: List[EnvioResponse]
+
+    model_config = ConfigDict(from_attributes=True)

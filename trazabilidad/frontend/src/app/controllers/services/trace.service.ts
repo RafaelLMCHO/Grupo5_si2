@@ -11,8 +11,8 @@ export class TraceService {
   private http = inject(HttpClient);
   private apiUrl = `${environment.apiUrl}/trace`;
 
-  /** CU-022: consulta pública del historial de trazabilidad por UUID (sin autenticación). */
+  /** CU-022: consulta pública del historial de trazabilidad por UUID, serie o IMEI (sin autenticación). */
   getTrace(uuidpublico: string): Observable<PublicTraceResponse> {
-    return this.http.get<PublicTraceResponse>(`${this.apiUrl}/${uuidpublico}`);
+    return this.http.get<PublicTraceResponse>(`${this.apiUrl}/${encodeURIComponent(uuidpublico.trim())}`);
   }
 }

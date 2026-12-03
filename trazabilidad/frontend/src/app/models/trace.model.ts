@@ -16,6 +16,11 @@ export interface TraceEventoInfo {
   tipoevento: string;
   descripcion?: string | null;
   estadoverificacion?: string | null;
+  payloadhash?: string | null;
+  txhash?: string | null;
+  blocknumber?: number | null;
+  blockchain_network?: string | null;
+  blockchain_estado?: string | null;
   ubicacion?: TraceUbicacionInfo | null;
   actor_origen?: TraceActorInfo | null;
   actor_destino?: TraceActorInfo | null;

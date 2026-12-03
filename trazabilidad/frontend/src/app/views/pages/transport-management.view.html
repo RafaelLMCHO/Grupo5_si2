@@ -19,7 +19,7 @@
 
     <div class="filter-bar">
       <div class="filter-inputs">
-        <select [ngModel]="selectedEstado()" (ngModelChange)="selectedEstado.set($event); loadShipments()">
+        <select [ngModel]="selectedEstado()" (ngModelChange)="selectedEstado.set($event); onFilterChange()">
           @for (est of estadosEnvio; track est.value) {
             <option [value]="est.value">{{ est.label }}</option>
           }
@@ -31,7 +31,7 @@
       </div>
       @if (!errorMessage()) {
         <div class="total-count">
-          Total: <strong>{{ shipments().length }}</strong> envíos registrados
+          Total: <strong>{{ total() }}</strong> envíos registrados
         </div>
       }
     </div>
@@ -102,6 +102,15 @@
             }
           </tbody>
         </table>
+
+        <app-pagination-bar
+          [total]="total()"
+          [currentPage]="currentPage()"
+          [pageSize]="pageSize()"
+          itemLabel="envíos"
+          (pageChange)="onPageChange($event)"
+          (pageSizeChange)="onPageSizeChange($event)">
+        </app-pagination-bar>
       }
     </div>
   </main>

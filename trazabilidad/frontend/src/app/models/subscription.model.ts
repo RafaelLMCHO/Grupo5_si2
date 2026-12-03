@@ -6,10 +6,10 @@ export interface Plan {
   preciomensual: number | string;
   precioanual: number | string;
   moneda: string;
-  limiteusuarios: number;
-  limiteunidades: number;
-  limitereportesmes: number;
-  limitealmacenamientomb: number;
+  limiteusuarios: number | null;
+  limiteunidades: number | null;
+  limitereportesmes: number | null;
+  limitealmacenamientomb: number | null;
   diastrial: number;
   activo: boolean;
   creadoen?: string;
@@ -30,10 +30,10 @@ export interface PlanCreate {
   preciomensual: number;
   precioanual: number;
   moneda?: string;
-  limiteusuarios?: number;
-  limiteunidades?: number;
-  limitereportesmes?: number;
-  limitealmacenamientomb?: number;
+  limiteusuarios?: number | null;
+  limiteunidades?: number | null;
+  limitereportesmes?: number | null;
+  limitealmacenamientomb?: number | null;
   diastrial?: number;
   activo?: boolean;
 }
@@ -44,10 +44,10 @@ export interface PlanUpdate {
   preciomensual?: number;
   precioanual?: number;
   moneda?: string;
-  limiteusuarios?: number;
-  limiteunidades?: number;
-  limitereportesmes?: number;
-  limitealmacenamientomb?: number;
+  limiteusuarios?: number | null;
+  limiteunidades?: number | null;
+  limitereportesmes?: number | null;
+  limitealmacenamientomb?: number | null;
   diastrial?: number;
   activo?: boolean;
 }

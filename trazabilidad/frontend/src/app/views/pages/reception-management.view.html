@@ -20,15 +20,15 @@
 
     <div class="filter-bar">
       <div class="filter-inputs">
-        <select [ngModel]="selectedEstado()" (ngModelChange)="selectedEstado.set($event); loadRecepciones()">
+        <select [ngModel]="selectedEstado()" (ngModelChange)="selectedEstado.set($event); onFilterChange()">
           @for (est of estadosRecepcion; track est.value) {
             <option [value]="est.value">{{ est.label }}</option>
           }
         </select>
-        <button class="btn-secondary" (click)="loadRecepciones()">Filtrar</button>
+        <button class="btn-secondary" (click)="onFilterChange()">Filtrar</button>
       </div>
       <div class="total-count">
-        Total: <strong>{{ recepciones().length }}</strong> recepciones registradas
+        Total: <strong>{{ total() }}</strong> recepciones registradas
       </div>
     </div>
 
@@ -83,6 +83,15 @@
             }
           </tbody>
         </table>
+
+        <app-pagination-bar
+          [total]="total()"
+          [currentPage]="currentPage()"
+          [pageSize]="pageSize()"
+          itemLabel="recepciones"
+          (pageChange)="onPageChange($event)"
+          (pageSizeChange)="onPageSizeChange($event)">
+        </app-pagination-bar>
       }
     </div>
   </main>

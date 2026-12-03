@@ -121,10 +121,10 @@ export class SubscriptionPlansController implements OnInit {
         preciomensual: Number(data.preciomensual),
         precioanual: Number(data.precioanual),
         moneda: data.moneda,
-        limiteusuarios: Number(data.limiteusuarios),
-        limiteunidades: Number(data.limiteunidades),
-        limitereportesmes: Number(data.limitereportesmes),
-        limitealmacenamientomb: Number(data.limitealmacenamientomb),
+        limiteusuarios: this.parseLimit(data.limiteusuarios),
+        limiteunidades: this.parseLimit(data.limiteunidades),
+        limitereportesmes: this.parseLimit(data.limitereportesmes),
+        limitealmacenamientomb: this.parseLimit(data.limitealmacenamientomb),
         diastrial: Number(data.diastrial),
         activo: data.activo
       };
@@ -170,6 +170,12 @@ export class SubscriptionPlansController implements OnInit {
         this.errorMessage.set(err.error?.detail || 'Error al cambiar estado.');
       }
     });
+  }
+
+  private parseLimit(val: number | string | null | undefined): number | null {
+    if (val === null || val === undefined || val === '') return null;
+    const num = Number(val);
+    return Number.isFinite(num) && num > 0 ? num : null;
   }
 }
 

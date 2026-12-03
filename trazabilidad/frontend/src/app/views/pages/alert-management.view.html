@@ -61,12 +61,14 @@
             <option [value]="g.value">{{ g.label }}</option>
           }
         </select>
-        <select [ngModel]="selectedUnidad()" (ngModelChange)="selectedUnidad.set($event ? +$event : null); onFilter()">
-          <option [ngValue]="null">-- Todas las unidades --</option>
-          @for (u of units(); track u.idunidad) {
-            <option [value]="u.idunidad">{{ u.numeroserie }}</option>
-          }
-        </select>
+        <div style="min-width: 240px;">
+          <app-unit-autocomplete
+            [selectedUnitId]="selectedUnidad()"
+            emptyLabel="Todas las unidades"
+            placeholder="Buscar unidad por S/N o IMEI..."
+            (unitSelected)="selectedUnidad.set($event); onFilter()">
+          </app-unit-autocomplete>
+        </div>
         <button class="btn-secondary" (click)="onFilter()">Filtrar</button>
       </div>
       <div class="total-count">Total: <strong>{{ total() }}</strong> alertas</div>
@@ -112,6 +114,15 @@
             }
           </tbody>
         </table>
+
+        <app-pagination-bar
+          [total]="total()"
+          [currentPage]="currentPage()"
+          [pageSize]="pageSize()"
+          itemLabel="alertas"
+          (pageChange)="onPageChange($event)"
+          (pageSizeChange)="onPageSizeChange($event)">
+        </app-pagination-bar>
       }
     </div>
   </main>
@@ -148,12 +159,12 @@
             </div>
             <div class="form-group half">
               <label>Unidad afectada (opcional)</label>
-              <select [ngModel]="createForm.idunidad" (ngModelChange)="createForm.idunidad = $event ? +$event : undefined">
-                <option [ngValue]="undefined">-- Ninguna --</option>
-                @for (u of units(); track u.idunidad) {
-                  <option [value]="u.idunidad">{{ u.numeroserie }}</option>
-                }
-              </select>
+              <app-unit-autocomplete
+                [selectedUnitId]="createForm.idunidad"
+                emptyLabel="Ninguna"
+                placeholder="Buscar unidad por S/N o IMEI..."
+                (unitSelected)="createForm.idunidad = $event ?? undefined">
+              </app-unit-autocomplete>
             </div>
           </div>
           <div class="form-group">

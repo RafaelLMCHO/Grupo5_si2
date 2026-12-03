@@ -6,10 +6,20 @@
     </div>
     <div class="header-actions">
       <a routerLink="/traceability" class="back-link">🔍 Consultar Trazabilidad</a>
+      @if (isAuthenticated()) { <a routerLink="/dashboard" class="back-link">Volver al Panel</a> }
     </div>
   </header>
 
   <main class="suspicion-main">
+    @if (canViewReports()) {
+      <section class="management-panel">
+        <div class="management-heading"><div><h2>Gestión de denuncias</h2><p>Reportes de la empresa activa.</p></div><select [ngModel]="selectedEstado()" (ngModelChange)="selectedEstado.set($event); loadReports()"><option value="">Todos los estados</option>@for (estado of estados.slice(1); track estado) { <option [value]="estado">{{ estado.replace('_', ' ') }}</option> }</select></div>
+        @if (managementError()) { <div class="error-banner">{{ managementError() }}</div> }
+        @if (isLoadingReports()) { <p>Cargando denuncias…</p> } @else {
+          <div class="report-list">@for (report of reports(); track report.idreporte) { <article class="report-row"><div><strong>{{ report.codigoticket }}</strong><span>{{ report.numeroserie || 'Unidad' }} · {{ report.tipoanomalia }}</span><p>{{ report.descripcion }}</p></div><div><span class="status-pill">{{ report.estado.replace('_', ' ') }}</span>@if (canResolveReports()) { <select [ngModel]="report.estado" (ngModelChange)="setStatus(report, $event)">@for (estado of estados.slice(1); track estado) { <option [value]="estado">{{ estado.replace('_', ' ') }}</option> }</select> }</div></article> } @empty { <p>No hay denuncias con este filtro.</p> }</div>
+        }
+      </section>
+    }
     <div class="card-container">
       <div class="card-header">
         <div class="icon-badge">⚠️</div>

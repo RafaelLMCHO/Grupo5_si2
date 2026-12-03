@@ -21,6 +21,7 @@ from app.controllers.shared import (
     get_idusuariotenant,
     require_roles,
     resolve_tenant_id,
+    validar_fecha_no_futura,
 )
 from app.db.session import get_db
 from app.models.cu002_usuarios.user import User
@@ -196,6 +197,7 @@ class BlockchainController:
                 )
 
         hora = body.fechahora or get_bolivia_now()
+        validar_fecha_no_futura(hora, "fecha del evento")
         evento = EventoTrazabilidad(
             idtenant=tenant_id,
             tipoevento=body.tipoevento,

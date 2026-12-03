@@ -156,3 +156,60 @@ def test_qr_image_con_token_devuelve_png(client, db_session, setup_test_data):
     assert resp.status_code == 200, resp.text
     assert resp.headers["content-type"] == "image/png"
     assert resp.content[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def test_trace_busqueda_por_serie_e_imei_con_blockchain(client, db_session, setup_test_data):
+    """Prompt 4: buscar por numero de serie o IMEI devuelve traza con datos blockchain."""
+    from app.models.cu033_blockchain.registro_blockchain import RegistroBlockchain
+
+    unidad = _crear_unidad(db_session, setup_test_data, con_qr=True, con_evento=True)
+    unidad.imei1 = "359988776655443"
+    ev = db_session.execute(
+        select(EventoTrazabilidad)
+        .join(EventoUnidad, EventoUnidad.idevento == EventoTrazabilidad.idevento)
+        .where(EventoUnidad.idunidad == unidad.idunidad)
+    ).scalar_one()
+    ev.payloadhash = "a" * 64
+    db_session.add(
+        RegistroBlockchain(
+            idevento=ev.idevento,
+            payloadhash="a" * 64,
+            txhash="0x" + "b" * 64,
+            blocknumber=123456,
+            network="sepolia",
+            chainid="11155111",
+            estado="confirmado",
+            numeroconfirmaciones=6,
+        )
+    )
+    db_session.commit()
+
+    # Busqueda por numero de serie (case-insensitive)
+    resp_sn = client.get(f"/api/v1/trace/{unidad.numeroserie.lower()}")
+    assert resp_sn.status_code == 200, resp_sn.text
+    data_sn = resp_sn.json()
+    assert data_sn["numeroserie"] == unidad.numeroserie
+    assert data_sn["eventos"][0]["txhash"] == "0x" + "b" * 64
+    assert data_sn["eventos"][0]["payloadhash"] == "a" * 64
+    assert data_sn["eventos"][0]["blocknumber"] == 123456
+
+    # Busqueda por IMEI
+    resp_imei = client.get("/api/v1/trace/359988776655443")
+    assert resp_imei.status_code == 200, resp_imei.text
+    assert resp_imei.json()["uuidpublico"] == unidad.uuidpublico
+
+
+def test_units_con_eventos_y_ordenamiento(client, db_session, setup_test_data, auth_headers):
+    """Prompt 4: GET /units?con_eventos=true&sort_by=eventos excluye unidades vacias y expone total_eventos."""
+    unidad_sin_ev = _crear_unidad(db_session, setup_test_data, con_qr=False, con_evento=False)
+    unidad_con_ev = _crear_unidad(db_session, setup_test_data, con_qr=True, con_evento=True)
+
+    resp = client.get("/api/v1/units?con_eventos=true&sort_by=eventos&limit=10", headers=auth_headers)
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    ids = [item["idunidad"] for item in body["items"]]
+    assert unidad_con_ev.idunidad in ids
+    assert unidad_sin_ev.idunidad not in ids
+    for item in body["items"]:
+        assert item["total_eventos"] >= 1
+

@@ -2,7 +2,7 @@
 
 > **Documento:** Snapshot Técnico y Contexto Operativo para Agentes de IA  
 > **Ubicación:** `docs/ai/CURRENT_STATE.md`  
-> **Última Actualización:** 2026-11-24 (Implementación y Despliegue de Prioridad 0: Seguridad, Aislamiento Multi-Tenant y RBAC; 32 tests de seguridad y aislamiento 100% verdes contra Supabase; Frontend en Vercel [`https://grupo5-trazabilidad.vercel.app`]; Backend en Railway [`https://sprint4-production.up.railway.app`])  
+> **Última Actualización:** 2026-12-02 (Prompts 4 al 11 completados: trazabilidad/blockchain, paginación, cuotas, coherencia de seeds, documentos CU-032, denuncias CU-023 y tasa IA de devoluciones basada en unidades afectadas distintas. Pendiente reejecutar pruebas contra la BD de pruebas.)  
 > **Branch Principal:** `Rafael` (Repositorio `https://github.com/RafaelLMCHO/Grupo5_si2.git`)
 
 ---
@@ -15,7 +15,7 @@
   * **P1** `app/packages/p1_seguridad/` — CU-001 a CU-005 (Filtro multi-tenant estricto en `/bitacora` y `/notifications`, columnas Usuario y Empresa; Aislamiento estricto en `/users` y `/roles`, exclusión de usuarios de otros tenants y SuperAdmin para administradores locales, prevención de escalada de privilegios y protección de filas sensibles).
   * **P2** `app/packages/p2_catalogo/` — CU-006 a CU-012.
   * **P3** `app/packages/p3_actores/` — CU-013, CU-014.
-  * **P4** `app/packages/p4_trazabilidad/` — CU-015 a CU-024 (Rol `Auditor` con lectura de solo consulta habilitada en `/units`, `/qr/units` y `/shipments`).
+  * **P4** `app/packages/p4_trazabilidad/` — CU-015 a CU-024 (Rol `Auditor` con lectura de solo consulta habilitada en `/units`, `/qr/units` y `/shipments`; `GET /units` soporta `con_eventos` y `sort_by=eventos` con `total_eventos`; `GET /trace/{term}` soporta UUID, Serie e IMEI y expone `txhash`/`blocknumber`/`payloadhash` de blockchain).
   * **P5** `app/packages/p5_comercial/` — CU-025 a CU-032 (`/documents` protegido: mutación reservada a `SuperAdministrador`, `AdministradorEmpresa` y `GestorOperaciones`; `Auditor` y `GestorVentasPostventa` con solo lectura).
   * **P6** `app/packages/p6_blockchain/` — CU-033, CU-034.
   * **P7** `app/packages/p7_reportes/` — CU-035.
@@ -41,7 +41,7 @@
 | **CU-028** | Historial del consumidor | P5 | `/consumer/history` | Implementado / Probado (Web + Móvil) |
 | **CU-029, CU-030** | Devoluciones y sus unidades | P5 | `/returns` | Implementado / Probado |
 | **CU-031** | Garantías | P5 | `/warranties` | Implementado / Probado |
-| **CU-032** | Documentos de unidad | P5 | `/documents` | Implementado |
+| **CU-032** | Documentos de unidad | P5 | `/documents` | Implementado: vigencia/filtro, SHA-256 y bitácora de verificación |
 | **CU-033, CU-034** | Blockchain y certificados | P6 | `/blockchain`, `/certificates` | Implementado |
 | **CU-035** | Reportes, dashboard y Panel Integral 36 meses | P7 | `/reports/summary`, `/reports/traceability`, `/reports/pdf`, `/dashboard`, `/reports/analytics` | Implementado / Probado (Web + Móvil) |
 | **CU-036, CU-037** | Planes y suscripciones | P8 | `/planes`, `/suscripciones` | Implementado / Probado |

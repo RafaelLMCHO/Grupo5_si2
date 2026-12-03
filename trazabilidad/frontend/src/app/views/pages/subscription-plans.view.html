@@ -60,19 +60,19 @@
       <ul class="features-list">
         <li>
           <span class="feature-icon">👥</span>
-          <span><strong>{{ plan.limiteusuarios }}</strong> Usuarios permitidos</span>
+          <span><strong>{{ plan.limiteusuarios ?? 'Ilimitado' }}</strong> Usuarios permitidos</span>
         </li>
         <li>
           <span class="feature-icon">📦</span>
-          <span><strong>{{ plan.limiteunidades }}</strong> Unidades trazadas</span>
+          <span><strong>{{ plan.limiteunidades ?? 'Ilimitado' }}</strong> Unidades trazadas</span>
         </li>
         <li>
           <span class="feature-icon">📊</span>
-          <span><strong>{{ plan.limitereportesmes }}</strong> Reportes / mes</span>
+          <span><strong>{{ plan.limitereportesmes ?? 'Ilimitado' }}</strong> Reportes / mes</span>
         </li>
         <li>
           <span class="feature-icon">💾</span>
-          <span><strong>{{ plan.limitealmacenamientomb }} MB</strong> Almacenamiento</span>
+          <span><strong>{{ plan.limitealmacenamientomb != null ? (plan.limitealmacenamientomb + ' MB') : 'Ilimitado' }}</strong> Almacenamiento</span>
         </li>
         <li>
           <span class="feature-icon">⏱️</span>

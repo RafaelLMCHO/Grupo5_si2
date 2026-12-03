@@ -2,7 +2,7 @@ from typing import Optional, List
 from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
-from sqlalchemy import select, func, desc
+from sqlalchemy import select, func, desc, update
 
 from app.db.session import get_db
 from app.models.cu001_tenants.tenant import Tenant
@@ -34,10 +34,47 @@ _requires_lectura_suscripcion = require_roles("SuperAdministrador", "Administrad
 class SubscriptionService:
 
     @staticmethod
+    def sincronizar_vencidas(
+        db: Session,
+        idtenant: Optional[int] = None,
+        commit: bool = True,
+    ) -> int:
+        """Marca como 'vencida' toda suscripción activa/trial con fechafin pasada (CU-037)."""
+        ahora = get_bolivia_now()
+        stmt = (
+            update(Suscripcion)
+            .where(
+                Suscripcion.estado.in_(["trial", "activa"]),
+                Suscripcion.fechafin < ahora,
+            )
+            .values(estado="vencida", actualizadoen=ahora)
+        )
+        if idtenant is not None:
+            stmt = stmt.where(Suscripcion.idtenant == idtenant)
+        try:
+            res = db.execute(stmt)
+            changed = res.rowcount or 0
+            if changed > 0:
+                if commit:
+                    db.commit()
+                else:
+                    db.flush()
+            return changed
+        except Exception:
+            if commit:
+                db.rollback()
+            return 0
+
+    @staticmethod
     def _to_response(db: Session, sub: Suscripcion) -> SuscripcionResponse:
-        now = datetime.utcnow()
+        now = get_bolivia_now()
         fechafin_naive = sub.fechafin.replace(tzinfo=None) if sub.fechafin.tzinfo else sub.fechafin
         dias_restantes = max(0, (fechafin_naive - now).days)
+        estado_efectivo = (
+            "vencida"
+            if sub.estado in ("trial", "activa") and fechafin_naive < now
+            else sub.estado
+        )
 
         nombre_tenant = None
         if sub.tenant:
@@ -78,7 +115,7 @@ class SubscriptionService:
             idplan=sub.idplan,
             codigoplan=codigo_plan,
             nombreplan=nombre_plan,
-            estado=sub.estado,
+            estado=estado_efectivo,
             fechainicio=sub.fechainicio,
             fechafin=sub.fechafin,
             diasrestantes=dias_restantes,
@@ -215,9 +252,11 @@ def list_suscripciones(
     # Si es SuperAdministrador y no pidió tenant específico, tenant_id suele ser 0 o de su perfil
     user_roles = getattr(current_user, "roles", []) or []
     if "SuperAdministrador" in user_roles:
+        SubscriptionService.sincronizar_vencidas(db, idtenant=idtenant)
         if idtenant:
             stmt = stmt.where(Suscripcion.idtenant == idtenant)
     else:
+        SubscriptionService.sincronizar_vencidas(db, idtenant=tenant_id)
         stmt = stmt.where(Suscripcion.idtenant == tenant_id)
 
     if estado:
@@ -253,6 +292,9 @@ def get_suscripcion(
         if sub.idtenant != tenant_id:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Suscripción no encontrada.")
 
+    if SubscriptionService.sincronizar_vencidas(db, idtenant=sub.idtenant):
+        db.refresh(sub)
+
     return SubscriptionService._to_response(db, sub)
 
 
@@ -268,6 +310,8 @@ def get_suscripcion_actual_tenant(
         if idtenant != tenant_id:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No autorizado a ver la suscripción de otro tenant.")
 
+    SubscriptionService.sincronizar_vencidas(db, idtenant=idtenant)
+
     sub = db.execute(
         select(Suscripcion)
         .where(
@@ -278,7 +322,15 @@ def get_suscripcion_actual_tenant(
     ).scalars().first()
 
     if not sub:
-        # Si no existe suscripción previa, asignar trial automáticamente
+        # Si ya tuvo suscripciones (ej. vencida o cancelada), devolver la última sin regalar otro Trial.
+        sub = db.execute(
+            select(Suscripcion)
+            .where(Suscripcion.idtenant == idtenant)
+            .order_by(desc(Suscripcion.idsuscripcion))
+        ).scalars().first()
+
+    if not sub:
+        # Solo si no existe suscripción previa alguna, asignar trial automáticamente.
         sub = SubscriptionService.asignar_trial_por_defecto(db, idtenant)
         db.commit()
         db.refresh(sub)

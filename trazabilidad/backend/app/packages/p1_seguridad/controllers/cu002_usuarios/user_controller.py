@@ -150,6 +150,11 @@ class UserController:
         else:
             target_tenant_id = resolve_tenant_id(db, current_user)
 
+        # 3.1 Validar cuota de usuarios activos del plan (CU-038)
+        if data.activo is not False:
+            from app.packages.p8_suscripciones.controllers.cu038_cuotas.quota_controller import QuotaController
+            QuotaController.enforce_quota(db, target_tenant_id, "usuariosactivos", 1)
+
         user = User(
             nombrecompleto=data.nombrecompleto.strip(),
             email=email_clean,
@@ -266,6 +271,17 @@ class UserController:
             user.contrasenahash = hash_password(data.contrasena)
 
         if data.activo is not None:
+            if data.activo is True and not user.activo:
+                target_tid = (
+                    resolve_tenant_id(db, current_user)
+                    if not is_super
+                    else db.execute(
+                        select(UsuarioTenant.idtenant).where(UsuarioTenant.idusuario == idusuario)
+                    ).scalars().first()
+                )
+                if target_tid:
+                    from app.packages.p8_suscripciones.controllers.cu038_cuotas.quota_controller import QuotaController
+                    QuotaController.enforce_quota(db, target_tid, "usuariosactivos", 1)
             user.activo = data.activo
 
         db.commit()

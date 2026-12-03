@@ -66,6 +66,20 @@
                   @if (ev.actor_origen) { <span>De: {{ ev.actor_origen.nombre }}</span> }
                   @if (ev.actor_destino) { <span>A: {{ ev.actor_destino.nombre }}</span> }
                 </div>
+                @if (ev.txhash || ev.payloadhash) {
+                  <div class="timeline-meta" style="margin-top: 0.35rem; font-size: 0.75rem; color: #34d399; display: flex; flex-wrap: wrap; gap: 0.75rem;">
+                    @if (ev.txhash) {
+                      <span [title]="'Tx Hash Blockchain: ' + ev.txhash">
+                        ⛓️ Tx: {{ ev.txhash.slice(0, 12) }}...{{ ev.txhash.slice(-6) }}@if (ev.blocknumber) { (Bloque #{{ ev.blocknumber }}) }
+                      </span>
+                    }
+                    @if (ev.payloadhash) {
+                      <span style="color: #94a3b8;" [title]="'SHA-256: ' + ev.payloadhash">
+                        🔒 Hash: {{ ev.payloadhash.slice(0, 12) }}...
+                      </span>
+                    }
+                  </div>
+                }
               </div>
             </div>
           } @empty {

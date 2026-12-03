@@ -2,8 +2,9 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { AuthService } from '../services/auth.service';
 import { SuspicionService } from '../services/suspicion.service';
-import { ReportarSospechaRequest, ReporteSospechaResponse } from '../../models/suspicion.model';
+import { ReportarSospechaRequest, ReporteSospechaResponse, ReporteSospechaAdmin } from '../../models/suspicion.model';
 
 @Component({
   selector: 'app-report-suspicion',
@@ -15,6 +16,17 @@ import { ReportarSospechaRequest, ReporteSospechaResponse } from '../../models/s
 export class ReportSuspicionController implements OnInit {
   private suspicionService = inject(SuspicionService);
   private route = inject(ActivatedRoute);
+  private authService = inject(AuthService);
+
+  reports = signal<ReporteSospechaAdmin[]>([]);
+  selectedEstado = signal('');
+  isLoadingReports = signal(false);
+  managementError = signal('');
+  readonly estados = ['', 'pendiente', 'en_revision', 'resuelta', 'rechazada'];
+
+  isAuthenticated(): boolean { return this.authService.isAuthenticated(); }
+  canViewReports(): boolean { return this.authService.hasAnyRole(['SuperAdministrador', 'AdministradorEmpresa', 'GestorOperaciones', 'Auditor']); }
+  canResolveReports(): boolean { return this.authService.hasAnyRole(['SuperAdministrador', 'AdministradorEmpresa', 'GestorOperaciones']); }
 
   identificadorTipo = signal<'uuid' | 'serial'>('uuid');
   uuidpublico = signal('');
@@ -46,6 +58,24 @@ export class ReportSuspicionController implements OnInit {
         this.numeroserie.set(params['serial']);
         this.identificadorTipo.set('serial');
       }
+    });
+    if (this.canViewReports()) this.loadReports();
+  }
+
+  loadReports(): void {
+    this.isLoadingReports.set(true);
+    this.managementError.set('');
+    this.suspicionService.listReports(this.selectedEstado()).subscribe({
+      next: response => { this.reports.set(response.items); this.isLoadingReports.set(false); },
+      error: err => { this.managementError.set(err?.error?.detail || 'No fue posible cargar los reportes.'); this.isLoadingReports.set(false); }
+    });
+  }
+
+  setStatus(report: ReporteSospechaAdmin, estado: string): void {
+    if (!this.canResolveReports() || estado === report.estado) return;
+    this.suspicionService.updateStatus(report.idreporte, estado).subscribe({
+      next: () => this.loadReports(),
+      error: err => this.managementError.set(err?.error?.detail || 'No fue posible actualizar el estado.')
     });
   }
 

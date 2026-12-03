@@ -3,30 +3,29 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DocumentService } from '../services/document.service';
-import { UnitService } from '../services/unit.service';
 import { AuthService } from '../services/auth.service';
+import { UnitAutocompleteController } from '../shared/unit-autocomplete.controller';
 import { CreateDocumentoRequest, Documento, VerifyDocumentoResponse } from '../../models/document.model';
 
 @Component({
   selector: 'app-document-management',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, UnitAutocompleteController],
   templateUrl: '../../views/pages/document-management.view.html',
   styleUrls: ['../../views/pages/document-management.view.css']
 })
 export class DocumentManagementController implements OnInit {
   private documentService = inject(DocumentService);
-  private unitService = inject(UnitService);
   private authService = inject(AuthService);
   private route = inject(ActivatedRoute);
 
   documents = this.documentService.documentsSignal;
   total = this.documentService.totalSignal;
   isLoading = this.documentService.loadingSignal;
-  units = this.unitService.unitsSignal;
 
   selectedTipo = signal<string>('');
   selectedUnidad = signal<number | null>(null);
+  selectedVigencia = signal<string>('');
 
   currentPage = signal<number>(1);
   pageSize = signal<number>(20);
@@ -42,25 +41,6 @@ export class DocumentManagementController implements OnInit {
     return Math.min(this.currentPage() * this.pageSize(), t);
   });
 
-  unitSearch = signal<string>('');
-  filteredUnits = computed(() => {
-    const q = this.unitSearch().trim().toLowerCase();
-    const list = this.units();
-    if (!q) return list.slice(0, 50);
-    return list.filter(u => 
-      u.numeroserie.toLowerCase().includes(q) || 
-      (u.imei1 && u.imei1.includes(q)) ||
-      (u.variante?.sku && u.variante.sku.toLowerCase().includes(q))
-    ).slice(0, 50);
-  });
-
-  onUnitSearch(query: string): void {
-    this.unitSearch.set(query);
-    if (query.trim().length >= 2) {
-      this.unitService.getUnits(query.trim(), '', undefined, 0, 50).subscribe();
-    }
-  }
-
   isCreateModalOpen = signal<boolean>(false);
   isVerifyModalOpen = signal<boolean>(false);
   isSaving = signal<boolean>(false);
@@ -68,6 +48,8 @@ export class DocumentManagementController implements OnInit {
   selectedDocument = signal<Documento | null>(null);
   verifyResult = signal<VerifyDocumentoResponse | null>(null);
   verifyInput = signal<string>('');
+  verifyFileName = signal<string>('');
+  isHashingFile = signal<boolean>(false);
 
   createForm: CreateDocumentoRequest = {
     nombre: '',
@@ -100,7 +82,6 @@ export class DocumentManagementController implements OnInit {
     if (unidadParam) {
       this.selectedUnidad.set(Number(unidadParam));
     }
-    this.unitService.getUnits('', '', undefined, 0, 100).subscribe();
     this.loadDocuments();
   }
 
@@ -108,7 +89,7 @@ export class DocumentManagementController implements OnInit {
     this.errorMessage.set('');
     const skip = (this.currentPage() - 1) * this.pageSize();
     this.documentService
-      .getDocuments(this.selectedTipo(), this.selectedUnidad() ?? undefined, skip, this.pageSize())
+      .getDocuments(this.selectedTipo(), this.selectedUnidad() ?? undefined, this.selectedVigencia(), skip, this.pageSize())
       .subscribe({
         error: (err) => this.errorMessage.set(err?.error?.detail || 'Error al cargar documentos.')
       });
@@ -194,6 +175,7 @@ export class DocumentManagementController implements OnInit {
     this.selectedDocument.set(doc);
     this.verifyResult.set(null);
     this.verifyInput.set('');
+    this.verifyFileName.set('');
     this.errorMessage.set('');
     this.isVerifyModalOpen.set(true);
   }
@@ -202,6 +184,34 @@ export class DocumentManagementController implements OnInit {
     this.isVerifyModalOpen.set(false);
     this.selectedDocument.set(null);
     this.verifyResult.set(null);
+    this.verifyFileName.set('');
+  }
+
+  async hashSelectedFile(event: Event): Promise<void> {
+    const file = (event.target as HTMLInputElement).files?.[0];
+    if (!file) return;
+    if (!window.crypto?.subtle) {
+      this.errorMessage.set('Este navegador no admite el cálculo seguro SHA-256.');
+      return;
+    }
+    this.isHashingFile.set(true);
+    this.errorMessage.set('');
+    try {
+      const digest = await window.crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+      this.verifyInput.set(Array.from(new Uint8Array(digest)).map(byte => byte.toString(16).padStart(2, '0')).join(''));
+      this.verifyFileName.set(file.name);
+    } catch {
+      this.errorMessage.set('No fue posible calcular el hash del archivo seleccionado.');
+    } finally {
+      this.isHashingFile.set(false);
+    }
+  }
+
+  copyHash(hash: string): void {
+    navigator.clipboard?.writeText(hash).then(
+      () => this.successMessage.set('Hash copiado al portapapeles.'),
+      () => this.errorMessage.set('No se pudo copiar el hash.')
+    );
   }
 
   verifyDocument(): void {

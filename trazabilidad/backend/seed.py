@@ -41,7 +41,7 @@ if sys.platform.startswith("win"):
         pass
 
 from sqlalchemy.orm import Session
-from sqlalchemy import select, text
+from sqlalchemy import select, text, func
 
 from app.db.session import SessionLocal
 from app.models.cu001_tenants.tenant import Tenant
@@ -70,6 +70,7 @@ from app.models.cu021_eventos_transporte.transport_event import (
     CondicionTransporte
 )
 from app.core.security import hash_password
+from seed_date_utils import generar_par_imei
 
 DEMO_PASSWORD = os.getenv("SEED_PASSWORD", "Admin123!")
 
@@ -501,6 +502,15 @@ def run_master_seed():
                     db.add(UsuarioTenantRol(idusuariotenant=rol_ut.idusuariotenant, idrol=roles_db_map[rol_nombre].idrol))
 
         # 3.2 TENANT DE PLATAFORMA SAAS (Plano de Control exclusivo del SuperAdministrador)
+        # Los tenants demo usan IDs explicitos; en una base nueva la secuencia
+        # seguiria en 1 y el tenant de plataforma chocaria con la PK. Se
+        # sincroniza aqui para que el alta funcione igual en BD vacia.
+        db.execute(text(
+            "SELECT setval(pg_get_serial_sequence('tenant', 'idtenant'), "
+            "COALESCE((SELECT MAX(idtenant) FROM tenant), 1))"
+        ))
+        db.flush()
+
         platform_tenant = db.execute(select(Tenant).where(Tenant.nit == "000000000")).scalars().first()
         if not platform_tenant:
             platform_tenant = Tenant(
@@ -819,12 +829,20 @@ def run_master_seed():
             tienda_scz = ubicaciones_map.get("punto_venta")
 
             # 6.4 Compras y Recepciones
+            # Plan canonico del tenant: compra < recepcion < ingreso < QR <
+            # envio < venta, con todas las fechas acotadas a "ahora".
+            ahora_seed = get_now_bolivia()
+            compra_dt = ahora_seed - timedelta(days=40)
+            recepcion_dt = ahora_seed - timedelta(days=35)
+            envio_salida = ahora_seed - timedelta(hours=6)
+            envio_estimada = ahora_seed
             num_orden = f"OC-2026-SCZ-{t.idtenant:02d}"
             compra = db.execute(select(Compra).where(Compra.numeroorden == num_orden)).scalars().first()
             if not compra:
                 compra = Compra(
                     idtenant=t.idtenant, idproveedor=proveedor.idactor, numeroorden=num_orden,
-                    fechacompra=date.today() - timedelta(days=15), totalusd=Decimal("26850.00"), estado="recibida_total"
+                    fechacompra=compra_dt.date(),
+                    totalusd=Decimal("26850.00"), estado="recibida_total"
                 )
                 db.add(compra)
                 db.flush()
@@ -838,11 +856,65 @@ def run_master_seed():
             num_rec = f"REC-2026-SCZ-{t.idtenant:02d}"
             recepcion = db.execute(select(RecepcionCompra).where(RecepcionCompra.numerodocumento == num_rec)).scalars().first()
             if not recepcion:
+                # Una de cada tres empresas recibe una unidad menos de lo
+                # ordenado: la recepcion queda "parcial" y la compra
+                # "recibida_parcial" (coherencia de estados CU-011/CU-012).
+                parcial = t.idtenant % 3 == 0
                 recepcion = RecepcionCompra(
                     idcompra=compra.idcompra, idubicacion=almacen_scz.idubicacion,
-                    fecharecepcion=get_now_bolivia() - timedelta(days=10), numerodocumento=num_rec, estado="completa"
+                    fecharecepcion=recepcion_dt, numerodocumento=num_rec,
+                    estado="parcial" if parcial else "completa",
                 )
                 db.add(recepcion)
+                db.flush()
+                compra.estado = "recibida_parcial" if parcial else "recibida_total"
+
+            # Backfill de detalles de recepcion (idempotente): refleja lo
+            # efectivamente recibido frente a lo ordenado en la compra.
+            detalles_compra = db.execute(
+                select(CompraDetalle).where(CompraDetalle.idcompra == compra.idcompra)
+            ).scalars().all()
+            detalles_recepcion = db.execute(
+                select(RecepcionDetalle).where(RecepcionDetalle.idrecepcion == recepcion.idrecepcion)
+            ).scalars().all()
+            if detalles_compra and not detalles_recepcion:
+                parcial = str(recepcion.estado).lower() == "parcial"
+                for idx, det in enumerate(detalles_compra):
+                    recibido = det.cantidad - (1 if parcial and idx == 0 else 0)
+                    db.add(RecepcionDetalle(
+                        idrecepcion=recepcion.idrecepcion,
+                        idvariante=det.idvariante,
+                        cantidadesperada=det.cantidad,
+                        cantidadrecibida=max(recibido, 0),
+                    ))
+                db.flush()
+                total_esperado = sum(d.cantidad for d in detalles_compra)
+                total_recibido = total_esperado - (1 if parcial else 0)
+                recepcion.estado = "parcial" if total_recibido < total_esperado else "completa"
+                compra.estado = "recibida_parcial" if total_recibido < total_esperado else "recibida_total"
+
+            # 6.4-bis Ordenes pendientes de aprobacion (2 por empresa, CU-011)
+            for idx_pend in range(2):
+                num_pend = f"OC-PEND-2026-SCZ-{t.idtenant:02d}-{idx_pend + 1:02d}"
+                pendiente = db.execute(
+                    select(Compra).where(Compra.numeroorden == num_pend)
+                ).scalars().first()
+                if pendiente:
+                    continue
+                pendiente = Compra(
+                    idtenant=t.idtenant, idproveedor=proveedor.idactor,
+                    numeroorden=num_pend,
+                    fechacompra=(ahora_seed - timedelta(days=idx_pend + 1)).date(),
+                    totalusd=Decimal("4800.00"), estado="pendiente",
+                )
+                db.add(pendiente)
+                db.flush()
+                for v in todas_variantes[:2]:
+                    db.add(CompraDetalle(
+                        idcompra=pendiente.idcompra, idvariante=v.idvariante, cantidad=2,
+                        costounitariousd=v.preciousd,
+                        subtotalusd=Decimal(str(float(v.preciousd) * 2)),
+                    ))
                 db.flush()
 
             # 6.5 Unidades físicas serializadas (Garantizar mínimo 22 por tenant)
@@ -855,12 +927,24 @@ def run_master_seed():
                 rand_alnum = "".join(random.choices("0123456789ABCDEFGHJKLMNPQRSTUVWXYZ", k=7))
                 serie = f"{prefix}{t.idtenant}{rand_alnum}"
 
-                tac = random.choice(APPLE_TACS)
-                rand_num = "".join(random.choices("0123456789", k=6))
-                imei1 = f"{tac}{rand_num}{i % 10}"
-                imei2 = f"35{tac[2:]}{rand_num}{(i + 1) % 10}"
+                imei1, imei2 = generar_par_imei(serie)
                 eid = f"89049032{t.idtenant:02d}" + "".join(random.choices("0123456789ABCDEF", k=22))
                 estado_u = estados_distribucion[i % len(estados_distribucion)]
+
+                # Ingreso despues de la recepcion y con margen suficiente
+                # para que el QR y el envio queden en orden y en el pasado.
+                fecha_ingreso = ahora_seed - timedelta(days=random.randint(3, 30))
+                fecha_qr = min(
+                    fecha_ingreso + timedelta(hours=random.randint(1, 8)),
+                    envio_salida - timedelta(minutes=1),
+                    ahora_seed - timedelta(minutes=1),
+                )
+                # Las ventas ocurren despues de la salida del envio y nunca
+                # despues de "ahora".
+                fecha_venta = min(
+                    envio_salida + timedelta(minutes=random.randint(5, 300)),
+                    ahora_seed - timedelta(minutes=1),
+                )
 
                 if estado_u == "disponible":
                     custodio_u = importador.idactor
@@ -873,13 +957,12 @@ def run_master_seed():
                 elif estado_u == "devuelto":
                     custodio_u = tienda_retail.idactor
                     ubicacion_u = tienda_scz.idubicacion
-                    fecha_v = get_now_bolivia() - timedelta(days=random.randint(30, 60))
+                    fecha_v = fecha_venta
                 else:  # vendido
                     custodio_u = tienda_retail.idactor
                     ubicacion_u = tienda_scz.idubicacion
-                    fecha_v = get_now_bolivia() - timedelta(days=random.randint(1, 90))
+                    fecha_v = fecha_venta
 
-                fecha_ingreso = get_now_bolivia() - timedelta(days=random.randint(10, 25))
                 unit = UnidadProducto(
                     idtenant=t.idtenant, idvariante=variante_sel.idvariante, idrecepciondetalle=None,
                     numeroserie=serie, imei1=imei1, imei2=imei2, eid=eid, uuidpublico=str(uuid.uuid4()),
@@ -893,7 +976,7 @@ def run_master_seed():
                 url_qr = f"https://blockchain-production-8de2.up.railway.app/trace/{unit.uuidpublico}"
                 db.add(CodigoQR(
                     idunidad=unit.idunidad, tokenpublico=token_qr, url=url_qr,
-                    fechageneracion=fecha_ingreso, activo=True
+                    fechageneracion=fecha_qr, activo=True
                 ))
 
             db.flush()
@@ -905,8 +988,8 @@ def run_master_seed():
                 envio = Envio(
                     idtenant=t.idtenant, idactororigen=importador.idactor, idactordestino=tienda_retail.idactor,
                     idtransportista=transportista.idactor, codigoenvio=codigo_envio,
-                    fechasalida=get_now_bolivia() - timedelta(hours=6),
-                    fechaestimada=get_now_bolivia() + timedelta(hours=2),
+                    fechasalida=envio_salida,
+                    fechaestimada=envio_estimada,
                     estado="en_transito", trackingexterno=f"BOL-SCZ-{random.randint(100000, 999999)}"
                 )
                 db.add(envio)

@@ -2,13 +2,157 @@
 
 > **Documento:** Pase de Posta Inmediato entre Sesiones de Agentes de IA  
 > **Ubicación:** `docs/ai/HANDOFF_LATEST.md`  
-> **Fecha / Sesión:** 2026-11-24  
-> **Sprint Activo:** Hardening de Seguridad, Aislamiento Multi-Tenant y Reportes Dinámicos IA SuperAdmin (Web)  
-> **Estado Técnico:** **Backend en Railway `sprint#4` (`https://sprint4-production.up.railway.app`) | Frontend Web en Vercel (`https://grupo5-trazabilidad.vercel.app`) | Base de Datos en Supabase Cloud | 4/4 Tests Nuevos Verdes (`test_ai_cross_tenant.py`) + 251 Tests Verdes Globales | Repositorio https://github.com/RafaelLMCHO/Grupo5_si2.git en rama `Rafael`**
+> **Fecha / Sesión:** 2026-12-02  
+> **Sprint Activo:** Correcciones Post-Pruebas Web — Prompt 12 completado; siguiente: Prompt 13.  
+> **Estado Técnico:** **Prompts 4, 5, 6, 7 y 8 Completados | `seed_cleanup_prompt8.py`: idempotente (`18` categorías, `16` certificaciones, `48` productos test, `7,692` IMEIs Luhn, `170` alertas críticas, `7` pagos duplicados, `13` eventos anclados, `1,630` unidades en tránsito) | `test_cleanup_prompt8.py`: 2/2 PASSED**
 
 ---
 
-## 0. Sesión actual (2026-11-24): Reportes Dinámicos de IA para SuperAdmin (Comparativa Multi-Empresa) en Web
+## 0. Sesión actual (2026-12-02): PROMPT 11 — Tasas de devoluciones y garantías del asistente IA
+
+### Acciones realizadas
+
+1. **Numerador correcto:** el reporte de calidad cuenta unidades devueltas distintas, no cabeceras de devolución ni la suma de pólizas de garantía. La tasa queda limitada a `0..100%` y expone numerador/denominador.
+2. **Consistencia visual:** tabla, KPIs y gráfico ahora representan las mismas unidades afectadas. Las garantías se etiquetan como cobertura emitida, no como reclamo.
+3. **Datos demo:** el seed histórico alterna causas entre defecto de fábrica, daño de transporte, producto incorrecto e insatisfacción, en vez de sembrar una única causa.
+4. **Pruebas:** se reforzó `test_ai_voice_new_queries.py`; `compileall` finalizó correctamente. La ejecución de pytest sigue dependiendo de la BD de pruebas disponible.
+
+## 0.1 Sesión previa (2026-12-02): PROMPT 10 — Denuncias y navegación (CU-023)
+
+### Acciones realizadas
+
+1. **Gestión web de denuncias:** la pantalla pública ahora muestra, para roles autenticados autorizados, el listado del tenant activo, filtro por estado y cambio de estado. El formulario público de alta y el endpoint legado se conservan.
+2. **RBAC:** AdministradorEmpresa y GestorOperaciones pueden resolver/cambiar estado; Auditor mantiene lectura del listado y detalle sin mutación. El backend continúa aplicando el filtro `tenant_id`.
+3. **Navegación:** se añadió «Volver al Panel» cuando hay sesión y el `authGuard` conserva la URL solicitada en `returnUrl`; tras el login se vuelve a dicha ruta si es interna.
+4. **Verificación:** compilación Python de CU-023 y comprobación TypeScript sin errores.
+
+## 0.1 Sesión previa (2026-12-02): PROMPT 9 — Documentos: vigencia, hash y verificación por archivo (CU-032)
+
+### Acciones realizadas
+
+1. **Vigencia:** `GET /api/v1/documents` admite el filtro opcional `vigencia` (`vigente`, `por_vencer`, `vencido`, `sin_vencimiento`). La respuesta incorpora `estado_vigencia`; el umbral de aviso es 30 días en hora Bolivia.
+2. **Auditoría de verificación:** cada comprobación guarda en Bitácora el ID del documento, actor e IP con acción `VERIFICAR_DOCUMENTO_INTEGRO` o `VERIFICAR_DOCUMENTO_ALTERADO`.
+3. **Web:** la tabla muestra badges de vigencia y el filtro correspondiente; el hash conserva tooltip completo y botón Copiar. El modal permite elegir un archivo, calcula SHA-256 enteramente en el navegador con Web Crypto y reutiliza el endpoint de verificación existente.
+4. **Pruebas:** `test_documents_cu032.py` amplía cobertura para vigencia y los dos resultados auditados. `python -m compileall` y `npx tsc --noEmit -p tsconfig.app.json` finalizaron sin errores. La ejecución de pytest quedó bloqueada por la conectividad/configuración de la base de pruebas local; debe reintentarse contra `blacktest`/Supabase antes de cerrar la rama.
+
+## 0.1 Sesión previa (2026-12-02): PROMPT 8 - Limpieza de Datos de Prueba y Coherencia Operativa
+
+### 1. Acciones Realizadas
+
+1. **Backend (`reception_controller.py`):**
+   * En `create_recepcion()`: si `estado == "completa"` pero `sum(cantidadrecibida) < sum(cantidadesperada)`, se fuerza automáticamente `estado = "parcial"`.
+2. **Saneamiento Idempotente en Supabase (`seed_cleanup_prompt8.py`):**
+   * Aplicado con `--apply` y validado con `--dry-run` (`0` cambios en segunda pasada):
+     * `categorias_unificadas_o_eliminadas: 18` (`Audio y Wearables` → `Wearables`, `Accesorios Oficiales` → `Accesorios` y eliminación de `Categoría Test ...`).
+     * `certificaciones_eliminadas: 16` (`ISO-17...`).
+     * `productos_prueba_eliminados: 48` (reasignación previa de dependencias hacia variantes reales Apple).
+     * `compras_pendientes_creadas: 12` (2 compras `pendiente` por empresa demo para probar CU-011).
+     * `imeis_corregidos: 7692` (checksum Luhn válido y `imei2 != imei1` vía `seed_date_utils.generar_par_imei`).
+     * `alertas_criticas_resueltas: 170`, `pagos_duplicados_eliminados: 7`, `eventos_anclados: 13`, `unidades_transito_alineadas: 1,630`.
+3. **Pruebas (`tests/test_cleanup_prompt8.py`):**
+   * `test_imei_luhn_valido_y_distintos` y `test_recepcion_incompleta_se_marca_parcial` **2/2 PASSED**.
+
+---
+
+## 0.1 Sesión previa (2026-12-02): PROMPT 7 - Fechas Futuras y Orden Cronológico en Seeds y BD
+
+### 1. Acciones Realizadas
+
+1. **Validación Backend (`trazabilidad/backend`):**
+   * `app/packages/p4_trazabilidad/controllers/cu021_eventos_transporte/transport_event_controller.py`: agregada validación `validar_fecha_no_futura(hora_bolivia, "fecha del evento")` en `record_event()`, alineada con `sale_controller.py` y `blockchain_controller.py`.
+2. **Saneamiento Idempotente en Supabase (`seed_chronology_prompt7.py`):**
+   * Corregido el orden cronológico en cascada (`compra <= recepcion <= ingreso <= qr <= ahora`) sobre los registros existentes: `recepciones_reordenadas: 66`, `ingresos_reordenados: 206`, `qrs_reordenados: 578`, `futuras_corregidas: 0`.
+   * Re-ejecución con `--dry-run`: `0` cambios pendientes.
+3. **Pruebas (`tests/test_chronology_prompt7.py`):**
+   * `test_validar_fecha_no_futura_rechaza_futuro` y `test_plan_etapas_respeta_orden_y_tope_actual` **2/2 PASSED**.
+
+---
+
+## 0.1 Sesión previa (2026-12-02): PROMPT 6 - Consistencia Facturación/Cuotas vs Dashboard, Bloqueo por Cuota y Auto-Vencimiento
+
+### 1. Acciones Realizadas y Cambios en Backend, Seed y Frontend Web
+
+1. **Backend (`trazabilidad/backend`):**
+   * `app/packages/p8_suscripciones/controllers/cu037_suscripciones/subscription_controller.py`: agregado `SubscriptionService.sincronizar_vencidas()` (ejecutado al consultar `/suscripciones`, `/suscripciones/{id}` y `/suscripciones/tenant/{id}/actual`), cálculo consistente de `diasrestantes` y `estado_efectivo` con `get_bolivia_now()`, y corrección en `actual` para devolver suscripciones vencidas sin crear un nuevo Trial gratuito.
+   * `app/packages/p8_suscripciones/controllers/cu038_cuotas/quota_controller.py`: agregados `QuotaController.enforce_quota()` y `QuotaController.get_real_usage_counts()`, validación estricta de `idtenant` opcional para SuperAdmin en `GET /quotas`, bloqueo HTTP `429` cuando se alcanza la cuota (`usuariosactivos`, `unidadesregistradas`, `reportesgenerados`) y `403` si la suscripción no está activa, manteniendo `Enterprise` (`None`) como ilimitado.
+   * `app/packages/p8_suscripciones/controllers/cu039_facturacion/billing_controller.py` y `cu040_notificaciones/billing_notification_controller.py`: resolución en lote (`_build_responses`, eliminando N+1 queries) y parámetro opcional `idtenant` en `/invoices`, `/billing/history`, `/billing/notifications` y `/billing/notifications/process` validado con `resolve_tenant_id`.
+   * Bloqueo en puntos de creación/activación: `user_controller.py` (`create_user` y reactivación en `update_user`), `unit_controller.py` (`create_unit`), `reception_controller.py` (`registrar_recepcion` previo a generar unidades), `report_controller.py` (`pdf` + `resumen` sincronizado) y `ai_report_controller.py` (`voice-report` consume `reportesgenerados`). `report_analytics_service.py` sincroniza vencidas y usa `QuotaController.get_real_usage_counts` en `_suscripcion()`.
+
+2. **Seeds y Corrección Idempotente en Supabase (`trazabilidad/backend`):**
+   * `seed_historical_6m.py`: eliminada la regresión de asignar `$99.00` a planes Trial (`preciomensual == 0`); ahora omite facturas mensuales ficticias para Trial y sincroniza el mes en curso con conteos reales.
+   * `seed_billing_quotas_prompt6.py`: ejecutado contra PostgreSQL (`--apply`): `facturas_trial_eliminadas: 108` (36×3 empresas Trial con montos `$99` ficticios) y `usoplan_sincronizados: 7`. Re-ejecución `--dry-run`: `0` cambios.
+
+3. **Frontend Web Angular (`trazabilidad/frontend/src/app/`):**
+   * `subscription.model.ts`, `subscription-plans.controller.ts` / `.view.html`, `subscription-management.view.html`: límites nulos muestran `"Ilimitado"` y `parseLimit` evita convertir `null` en `0` al editar Enterprise.
+   * `quotas.service.ts`, `quotas-management.controller.ts` / `.view.html`: selector de empresa para SuperAdmin, etiquetas legibles (`Reportes generados (este mes)`, `Unidades registradas (total)`, `Usuarios activos (total)`) también en el `<select>` y toast, regla descriptiva y fecha `actualizadoen` formateada (`dd/MM/yyyy HH:mm`).
+   * `billing.service.ts`, `billing-management.controller.ts` / `.view.html`: selector de empresa para SuperAdmin, paginación con `<app-pagination-bar>`, default `preciounitario` corregido de `'99.00'` a `'49.00'` y fechas formateadas (`dd/MM/yyyy`).
+
+4. **Pruebas y Compilación:**
+   * `tests/test_quotas_billing_prompt6.py`: **4/4 PASSED** (bloqueo del 4º usuario en Trial con 429, transición automática a `vencida` al consultar, paridad exacta `/invoices` = `/billing/history` = `/reports/analytics`, límites ilimitados en Enterprise).
+   * Suites combinadas (`test_quotas_billing_prompt6.py`, `test_sprint4_reportes_y_suscripciones.py`, `test_subscriptions_cu036_cu037.py`, `test_dashboard_integral_36m.py`, `test_users.py`, `test_ai_cross_tenant.py`): **33/33 PASSED**.
+   * `npm run build` (Angular): compilación exitosa con 0 errores (`dist/frontend`).
+
+---
+
+## 0.1 Sesión previa (2026-12-02): PROMPT 5 - Paginación Real y Autocompletado Remoto de Unidades
+
+### 1. Acciones Realizadas y Cambios en Backend y Frontend Web
+
+1. **Backend (`trazabilidad/backend` — 100% compatible con app móvil Flutter):**
+   * `app/main.py`: Agregado `expose_headers=["X-Total-Count"]` en `CORSMiddleware`.
+   * `qr_controller.py` / `qr_views.py`, `reception_controller.py` / `reception_views.py`, `shipment_controller.py` / `shipment_views.py`:
+     * Calculan `total` real sobre la consulta filtrada y envían la cabecera `X-Total-Count`.
+     * Soportan el query param opcional `paginated: bool = False`: cuando es `false` (default para móvil y tests actuales) devuelven la lista directa `List[...]`; cuando es `true` devuelven `{ total, items }`.
+   * `unit_controller.py`: Agregado filtro opcional `idunidad: Optional[int]` en `GET /api/v1/units` para resolver selecciones puntuales en autocompletados.
+   * `document_controller.py`: Resolución en batch de `UnidadProducto` en `list_documents` para poblar `numeroserie` en la tabla.
+
+2. **Frontend Web Angular (`trazabilidad/frontend/src/app/`):**
+   * Componentes reutilizables compartidos:
+     * `controllers/shared/pagination-bar.controller.ts` & `views/shared/pagination-bar.view.html` (`<app-pagination-bar>` con selector de tamaño `10/20/50/100`, anterior/siguiente y texto `"Mostrando X - Y de N ..."`).
+     * `controllers/shared/unit-autocomplete.controller.ts` & `views/shared/unit-autocomplete.view.html` (`<app-unit-autocomplete>` con búsqueda remota debounced de 250ms sobre `UnitService.searchUnits`).
+   * Servicios actualizados: `unit.service.ts` (`searchUnits`), `qr.service.ts` (`paginated=true` + lectura de `total`), `reception.service.ts` (`paginated=true` + `totalSignal`) y `transport.service.ts` (`paginated=true` + `totalSignal`).
+   * Paginación real y total real integrados en: Compras (`purchase-management`), Recepciones (`reception-management`), Envíos (`transport-management`) y Alertas (`alert-management`), completando los 7 listados junto con Documentos, Unidades y Códigos QR.
+   * Selectores `<select>` de unidades reemplazados por `<app-unit-autocomplete>` en: Documentos (barra de filtros + modal adjuntar), Alertas (barra de filtros + modal registrar incidencia) y Certificados (selector principal).
+
+3. **Pruebas y Compilación:**
+   * `tests/test_pagination_prompt5.py`: **1/1 PASSED** (cubre `/units`, `/documents`, `/qr/units`, `/receptions` y `/shipments` tanto en modo móvil `List[] + X-Total-Count` como `paginated=true`).
+   * `npm run build` (Angular): compilación exitosa con 0 errores (`dist/frontend`).
+
+---
+
+## 0.0. Sesión previa (2026-12-02): PROMPT 4 - Trazabilidad Completa, Sugerencias con Eventos y Certificado Público
+
+### 1. Acciones Realizadas y Cambios en Backend, Seed y Frontend Web
+
+1. **Seed Idempotente y Saneamiento de Datos (`trazabilidad/backend/seed_traceability_prompt4.py`):**
+   * Garantiza al menos **5 iPhones** por empresa activa (mezcla de vendidos y disponibles) con la cadena completa y cronológicamente creciente (`fabricacion` → `control_calidad_apple` → `exportacion` → `transporte_aereo` → `llegada_puerto` → `despacho_aduanero` → `transporte_terrestre` → `recepcion_almacen`, y `venta` cuando el estado es `vendido`/`devuelto`).
+   * Corrige la unidad `DEMO-2-SN-001` en TechImport (`disponible`) completando su cadena hasta `recepcion_almacen` para alinear su historial con su estado actual.
+   * Completa la cadena completa y QR activo en unidades clave (`DNP7166097RPW2` / `#31567` en Apple Bolivia y `HSALE-02-202611-P06-V` en TechImport).
+   * Calcula `payloadhash` SHA-256 canónico (`BlockchainRegistryService.compute_payload_hash`) y registra el anclaje en `registroblockchain` con estado `confirmado`, `txhash`, `blocknumber` y `network='sepolia'`.
+   * Ejecutado contra Supabase: **47 unidades actualizadas, +397 eventos, 398 anclajes blockchain**. Segunda corrida con `--dry-run`: **+0 eventos** (idempotencia verificada).
+
+2. **Backend (`trazabilidad/backend/app/packages/p4_trazabilidad/`):**
+   * `views/cu015_unidades_producto/unit_views.py`: Agregado campo aditivo `total_eventos: int = 0` en `UnitResponse`.
+   * `controllers/cu015_unidades_producto/unit_controller.py`: Agregados query params opcionales `con_eventos: Optional[bool]` y `sort_by: Optional[str]` (`"eventos"` prioriza mayor cantidad de eventos, productos `iPhone` y unidades vendidas) y conteo batch de `total_eventos` sin afectar contratos de la app móvil.
+   * `views/cu016_codigos_qr/public_trace_views.py`: Agregados campos opcionales `payloadhash`, `txhash`, `blocknumber`, `blockchain_network`, `blockchain_estado` en `TraceEventoInfo`.
+   * `controllers/cu016_codigos_qr/public_trace_controller.py`: Outerjoin con `RegistroBlockchain` para exponer hashes/tx por evento, búsqueda flexible por `uuidpublico`, `numeroserie` (case-insensitive), `imei1`, `imei2`, `tokenpublico` o `url`, y preservación de `404` cuando se consulta por UUID de unidad sin QR activo (`test_trace_unidad_sin_qr_activo_devuelve_404`).
+
+3. **Frontend Web Angular (`trazabilidad/frontend/src/app/`):**
+   * `models/auth.models.ts` y `models/trace.model.ts`: Añadido `total_eventos` a `UnitItem` y campos blockchain a `TraceEventoInfo`.
+   * `controllers/services/unit.service.ts` y `trace.service.ts`: Parámetros opcionales `conEventos` y `sortBy` en `getUnits()`, y `encodeURIComponent` en `getTrace()`.
+   * `controllers/pages/traceability.controller.ts` y `views/pages/traceability.view.html`: Chips sugeridos cargados con `con_eventos=true` y `sort_by=eventos` mostrando conteo real de eventos y estado; botón `Ver Certificado Público` renderizado como `<a [routerLink]="['/trace', t.uuidpublico]" target="_blank">` para abrir la página pública sin bloqueos ni login; visualización de `txhash`, `blocknumber` y `payloadhash` en cada hito.
+   * `controllers/pages/public-trace.controller.ts` y `views/pages/public-trace.view.html`: Carga del certificado usando `res.uuidpublico || uuid` (soporte cuando se entra por serie) y renderizado de `txhash` / `payloadhash` en la línea de tiempo pública.
+
+4. **Pruebas y Compilación:**
+   * `tests/test_public_trace.py`: **8/8 PASSED** (incluyendo nuevos tests `test_trace_busqueda_por_serie_e_imei_con_blockchain` y `test_units_con_eventos_y_ordenamiento`).
+   * `npm run build` (Angular): compilación exitosa con 0 errores (`dist/frontend`).
+
+5. **Siguiente Paso del Plan de Correcciones (`.txt`):**
+   * **PROMPT 5:** Listados con paginación real (`{ items, total }`, anterior/siguiente, "mostrando X-Y de N") y selectores de unidad con autocompletado remoto sin cargar 900+ filas.
+
+---
+
+## 0.1. Sesión previa (2026-11-24): Reportes Dinámicos de IA para SuperAdmin (Comparativa Multi-Empresa) en Web
 
 **Petición del Usuario:**
 1. *"diseñame una implementacion en el superadmin en la parte de reportes dinamico ia , reportes de comparaciones entre todas las empresas, solo eso"*

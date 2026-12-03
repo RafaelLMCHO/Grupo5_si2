@@ -15,6 +15,7 @@ from app.models.cu015_unidades_producto.unit import UnidadProducto
 from app.models.cu016_codigos_qr.qr_code import CodigoQR
 from app.models.cu018_trazabilidad.consulta_trazabilidad import ConsultaTrazabilidad
 from app.models.cu021_eventos_transporte.transport_event import EventoTrazabilidad, EventoUnidad
+from app.models.cu033_blockchain.registro_blockchain import RegistroBlockchain
 from app.views.cu016_codigos_qr.public_trace_views import (
     PublicTraceResponse,
     TraceActorInfo,
@@ -74,14 +75,20 @@ class PublicTraceController:
         """
         term = uuidpublico.strip()
         # Búsqueda flexible (Prompt 4): por UUID público, Número de Serie o IMEI
+        matched_by_serial_or_imei = False
         unit = db.execute(
-            select(UnidadProducto).where(
-                (UnidadProducto.uuidpublico == term)
-                | (func.lower(UnidadProducto.numeroserie) == term.lower())
-                | (UnidadProducto.imei1 == term)
-                | (UnidadProducto.imei2 == term)
-            )
+            select(UnidadProducto).where(UnidadProducto.uuidpublico == term)
         ).scalars().first()
+        if not unit:
+            unit = db.execute(
+                select(UnidadProducto).where(
+                    (func.lower(UnidadProducto.numeroserie) == term.lower())
+                    | (UnidadProducto.imei1 == term)
+                    | (UnidadProducto.imei2 == term)
+                )
+            ).scalars().first()
+            if unit:
+                matched_by_serial_or_imei = True
 
         qr = None
         if not unit:
@@ -104,6 +111,9 @@ class PublicTraceController:
             qr = db.execute(
                 select(CodigoQR).where(CodigoQR.idunidad == unit.idunidad, CodigoQR.activo == True)
             ).scalar_one_or_none()
+        if not qr and not matched_by_serial_or_imei:
+            # Mismo mensaje que un UUID inexistente al consultar por UUID sin QR activo.
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=_DETAIL_NO_ENCONTRADO)
 
         # CU-018: registrar el escaneo sin bloquear la respuesta al consumidor (si tiene QR)
         if qr:
@@ -141,11 +151,12 @@ class PublicTraceController:
         actor_origen = aliased(ActorCadena)
         actor_destino = aliased(ActorCadena)
         stmt_ev = (
-            select(EventoTrazabilidad, Ubicacion, actor_origen, actor_destino)
+            select(EventoTrazabilidad, Ubicacion, actor_origen, actor_destino, RegistroBlockchain)
             .join(EventoUnidad, EventoUnidad.idevento == EventoTrazabilidad.idevento)
             .outerjoin(Ubicacion, EventoTrazabilidad.idubicacion == Ubicacion.idubicacion)
             .outerjoin(actor_origen, EventoTrazabilidad.idactororigen == actor_origen.idactor)
             .outerjoin(actor_destino, EventoTrazabilidad.idactordestino == actor_destino.idactor)
+            .outerjoin(RegistroBlockchain, RegistroBlockchain.idevento == EventoTrazabilidad.idevento)
             .where(EventoUnidad.idunidad == unit.idunidad)
             .order_by(EventoTrazabilidad.fechahora.asc())
         )
@@ -155,11 +166,16 @@ class PublicTraceController:
                 tipoevento=ev.tipoevento,
                 descripcion=ev.descripcion,
                 estadoverificacion=ev.estadoverificacion,
+                payloadhash=ev.payloadhash or (rb.payloadhash if rb else None),
+                txhash=rb.txhash if rb else None,
+                blocknumber=rb.blocknumber if rb else None,
+                blockchain_network=rb.network if rb else None,
+                blockchain_estado=str(rb.estado) if rb and rb.estado else None,
                 ubicacion=_ubicacion_info(ub),
                 actor_origen=_actor_info(a_orig),
                 actor_destino=_actor_info(a_dest),
             )
-            for ev, ub, a_orig, a_dest in db.execute(stmt_ev).all()
+            for ev, ub, a_orig, a_dest, rb in db.execute(stmt_ev).all()
         ]
 
         return PublicTraceResponse(

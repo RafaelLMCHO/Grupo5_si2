@@ -7,6 +7,7 @@ externo (URL); aquí se guarda su hash SHA-256 para asegurar la integridad.
 """
 
 import hashlib
+from datetime import timedelta
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -53,6 +54,8 @@ requires_mutacion_documentos = require_roles(*ROLES_MUTACION_DOCUMENTOS)
 requires_documentos = require_roles(*ROLES_CONSULTA_DOCUMENTOS)
 
 _TIPOS_VALIDOS = set(TIPO_DOCUMENTO_ENUM.enums)
+_VIGENCIAS_VALIDAS = {"vigente", "por_vencer", "vencido", "sin_vencimiento"}
+_DIAS_POR_VENCER = 30
 
 
 def _sha256(texto: str) -> str:
@@ -96,9 +99,16 @@ class DocumentoController:
     @staticmethod
     def _to_response(documento: DocumentoUnidad, unidad: Optional[UnidadProducto] = None) -> DocumentoResponse:
         vencido = None
+        estado_vigencia = "sin_vencimiento"
         hoy = get_bolivia_now().date()
         if documento.fechavencimiento is not None:
             vencido = documento.fechavencimiento < hoy
+            if vencido:
+                estado_vigencia = "vencido"
+            elif documento.fechavencimiento <= hoy + timedelta(days=_DIAS_POR_VENCER):
+                estado_vigencia = "por_vencer"
+            else:
+                estado_vigencia = "vigente"
         return DocumentoResponse(
             iddocumento=documento.iddocumento,
             idunidad=documento.idunidad,
@@ -111,6 +121,7 @@ class DocumentoController:
             numeroserie=unidad.numeroserie if unidad else None,
             uuidpublico=unidad.uuidpublico if unidad else None,
             vencido=vencido,
+            estado_vigencia=estado_vigencia,
         )
 
     @staticmethod
@@ -201,6 +212,7 @@ class DocumentoController:
         user: User,
         tipodocumento: Optional[str] = None,
         idunidad: Optional[int] = None,
+        vigencia: Optional[str] = None,
         skip: int = 0,
         limit: int = 50,
     ) -> DocumentoListResponse:
@@ -220,15 +232,38 @@ class DocumentoController:
             query = query.where(DocumentoUnidad.tipodocumento == tipodocumento)
         if idunidad:
             query = query.where(DocumentoUnidad.idunidad == idunidad)
+        if vigencia:
+            if vigencia not in _VIGENCIAS_VALIDAS:
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Filtro de vigencia inválido.")
+            hoy = get_bolivia_now().date()
+            if vigencia == "vencido":
+                query = query.where(DocumentoUnidad.fechavencimiento < hoy)
+            elif vigencia == "por_vencer":
+                query = query.where(
+                    DocumentoUnidad.fechavencimiento >= hoy,
+                    DocumentoUnidad.fechavencimiento <= hoy + timedelta(days=_DIAS_POR_VENCER),
+                )
+            elif vigencia == "vigente":
+                query = query.where(DocumentoUnidad.fechavencimiento > hoy + timedelta(days=_DIAS_POR_VENCER))
+            else:
+                query = query.where(DocumentoUnidad.fechavencimiento.is_(None))
 
         total = db.execute(select(func.count()).select_from(query.subquery())).scalar_one()
         documentos = db.execute(
             query.order_by(DocumentoUnidad.iddocumento.desc()).offset(skip).limit(limit)
         ).scalars().all()
 
+        unidades_map = {}
+        unit_ids = {d.idunidad for d in documentos if d.idunidad}
+        if unit_ids:
+            unidades = db.execute(
+                select(UnidadProducto).where(UnidadProducto.idunidad.in_(unit_ids))
+            ).scalars().all()
+            unidades_map = {u.idunidad: u for u in unidades}
+
         return DocumentoListResponse(
             total=total,
-            items=[DocumentoController._to_response(d) for d in documentos],
+            items=[DocumentoController._to_response(d, unidades_map.get(d.idunidad)) for d in documentos],
         )
 
     @staticmethod
@@ -242,7 +277,7 @@ class DocumentoController:
 
     @staticmethod
     def verify_document(
-        db: Session, user: User, iddocumento: int, body: VerifyDocumentoRequest
+        db: Session, user: User, request: Request, iddocumento: int, body: VerifyDocumentoRequest
     ) -> VerifyDocumentoResponse:
         tenant_id = resolve_tenant_id(db, user)
         documento = DocumentoController._get_documento(db, tenant_id, iddocumento)
@@ -258,6 +293,14 @@ class DocumentoController:
             )
 
         coincide = calculado.lower() == documento.hasharchivo.lower()
+        DocumentoController._registrar_bitacora(
+            db,
+            user,
+            "VERIFICAR_DOCUMENTO_INTEGRO" if coincide else "VERIFICAR_DOCUMENTO_ALTERADO",
+            documento.iddocumento,
+            get_client_ip(request),
+        )
+        db.commit()
         return VerifyDocumentoResponse(
             iddocumento=documento.iddocumento,
             hasharchivo=documento.hasharchivo,
@@ -321,13 +364,14 @@ def list_by_unidad_route(
 def list_documents_route(
     tipodocumento: Optional[str] = Query(None, description="Filtrar por tipo de documento"),
     idunidad: Optional[int] = Query(None, description="Filtrar por unidad"),
+    vigencia: Optional[str] = Query(None, description="vigente, por_vencer, vencido o sin_vencimiento"),
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
     current_user: User = Depends(requires_documentos),
 ):
     """Listar documentos de la empresa (CU-032)."""
-    return DocumentoController.list_documents(db, current_user, tipodocumento, idunidad, skip, limit)
+    return DocumentoController.list_documents(db, current_user, tipodocumento, idunidad, vigencia, skip, limit)
 
 
 @router.get("/{iddocumento}", response_model=DocumentoResponse)
@@ -344,11 +388,12 @@ def get_document_route(
 def verify_document_route(
     iddocumento: int,
     body: VerifyDocumentoRequest,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(requires_documentos),
 ):
     """Verificar la integridad de un documento por su hash (CU-032)."""
-    return DocumentoController.verify_document(db, current_user, iddocumento, body)
+    return DocumentoController.verify_document(db, current_user, request, iddocumento, body)
 
 
 @router.delete("/{iddocumento}", status_code=status.HTTP_204_NO_CONTENT)

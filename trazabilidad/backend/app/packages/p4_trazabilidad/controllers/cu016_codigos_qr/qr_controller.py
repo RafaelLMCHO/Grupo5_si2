@@ -1,6 +1,6 @@
 import io
 import secrets
-from typing import Optional, List
+from typing import Optional, List, Union
 from datetime import datetime, timezone, timedelta
 import qrcode
 import qrcode.constants
@@ -20,6 +20,7 @@ from app.controllers.shared import resolve_tenant_id, require_roles
 from app.controllers.cu004_autenticacion.auth_controller import get_current_user
 from app.views.cu016_codigos_qr.qr_views import (
     UnitQrInfoResponse,
+    UnitQrListResponse,
     GenerateQRResponse,
     BulkQRRequest,
     BulkQRResponse
@@ -304,19 +305,22 @@ class QRController:
 
 
 # Rutas FastAPI
-@router.get("/units", response_model=List[UnitQrInfoResponse])
+@router.get("/units", response_model=Union[UnitQrListResponse, List[UnitQrInfoResponse]])
 def list_units_route(
     response: Response,
     tiene_qr: Optional[bool] = Query(None, description="Filtrar por si tiene QR (true/false)"),
     search: Optional[str] = Query(None, description="Buscar por número de serie, IMEI, modelo"),
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=100),
+    paginated: bool = Query(False, description="Si es true, devuelve {total, items}"),
     db: Session = Depends(get_db),
     current_user: User = Depends(requires_consulta_qr)
 ):
     """Listar unidades físicas para generación o consulta de Código QR (CU-016)."""
     items, total = QRController.list_units(db, current_user, tiene_qr, search, skip, limit)
     response.headers["X-Total-Count"] = str(total)
+    if paginated:
+        return UnitQrListResponse(total=total, items=items)
     return items
 
 

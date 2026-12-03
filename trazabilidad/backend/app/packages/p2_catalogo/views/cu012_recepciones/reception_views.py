@@ -69,3 +69,10 @@ class RecepcionActionResponse(BaseModel):
     recepcion: RecepcionFullResponse
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class RecepcionListResponse(BaseModel):
+    total: int
+    items: List[RecepcionResponse]
+
+    model_config = ConfigDict(from_attributes=True)

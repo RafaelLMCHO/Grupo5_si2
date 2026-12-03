@@ -8,6 +8,7 @@ from typing import Sequence, Union
 
 from alembic import op
 import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql
 
 revision: str = 'f1a2b3c4d5e6'
 down_revision: Union[str, Sequence[str], None] = '83c5ca311fb6'
@@ -46,13 +47,14 @@ def upgrade() -> None:
 
     # Si la tabla 'suscripcion' no existe (base de datos nueva), crearla previamente para resolver FK en factura
     if 'suscripcion' not in tables:
-        estado_suscripcion_enum = sa.Enum(
-            'trial', 'activa', 'vencida', 'suspendida', 'cancelada',
-            name='estado_suscripcion_enum'
-        )
         existing_enums = [e['name'] for e in insp.get_enums()] if hasattr(insp, 'get_enums') else []
-        if 'estado_suscripcion_enum' not in existing_enums:
-            estado_suscripcion_enum.create(bind, checkfirst=True)
+        # Dejar que ``create_table`` cree el tipo una sola vez; si ya existe
+        # (base parcialmente migrada), reutilizarlo sin recrearlo.
+        estado_suscripcion_enum = postgresql.ENUM(
+            'trial', 'activa', 'vencida', 'suspendida', 'cancelada',
+            name='estado_suscripcion_enum',
+            create_type='estado_suscripcion_enum' not in existing_enums,
+        )
 
         op.create_table(
             'suscripcion',

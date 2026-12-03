@@ -81,9 +81,63 @@ class BillingController:
         )
 
     @staticmethod
+    def _build_responses(db: Session, facturas: list[Factura]) -> list[FacturaResponse]:
+        """Construye FacturaResponse en lote sin N+1 queries."""
+        if not facturas:
+            return []
+        ids = [f.idfactura for f in facturas]
+        items_all = db.execute(
+            select(FacturaDetalle)
+            .where(FacturaDetalle.idfactura.in_(ids))
+            .order_by(FacturaDetalle.idfacturadetalle)
+        ).scalars().all()
+        cobros_all = db.execute(
+            select(Cobro)
+            .where(Cobro.idfactura.in_(ids))
+            .order_by(Cobro.fechacobro)
+        ).scalars().all()
+
+        items_by_fac: dict[int, list[dict]] = {fid: [] for fid in ids}
+        for i in items_all:
+            items_by_fac[i.idfactura].append({
+                "idfacturadetalle": i.idfacturadetalle,
+                "concepto": i.concepto,
+                "cantidad": i.cantidad,
+                "preciounitario": i.preciounitario,
+                "subtotal": i.subtotal,
+            })
+
+        cobros_by_fac: dict[int, list[Cobro]] = {fid: [] for fid in ids}
+        cobrado_by_fac: dict[int, Decimal] = {fid: Decimal("0") for fid in ids}
+        for c in cobros_all:
+            cobros_by_fac[c.idfactura].append(c)
+            if c.estado == "completado":
+                cobrado_by_fac[c.idfactura] += Decimal(str(c.monto))
+
+        out: list[FacturaResponse] = []
+        for factura in facturas:
+            saldo = Decimal(str(factura.monto)) - cobrado_by_fac[factura.idfactura]
+            out.append(FacturaResponse(
+                idfactura=factura.idfactura,
+                idtenant=factura.idtenant,
+                idsuscripcion=factura.idsuscripcion,
+                numero=factura.numero,
+                fechaemision=factura.fechaemision,
+                fechavencimiento=factura.fechavencimiento,
+                monto=factura.monto,
+                moneda=factura.moneda,
+                estado=str(factura.estado) if saldo > 0 else "pagada",
+                saldo=max(Decimal("0.00"), saldo).quantize(Decimal("0.01")),
+                items=items_by_fac[factura.idfactura],
+                cobros=cobros_by_fac[factura.idfactura],
+            ))
+        return out
+
+    @staticmethod
     def list_facturas(db: Session, user: User, estado: Optional[str],
-                      skip: int, limit: int) -> FacturaListResponse:
-        tenant_id = resolve_tenant_id(db, user)
+                      skip: int, limit: int,
+                      requested_tenant_id: Optional[int] = None) -> FacturaListResponse:
+        tenant_id = resolve_tenant_id(db, user, requested_tenant_id=requested_tenant_id)
         query = select(Factura).where(Factura.idtenant == tenant_id)
         if estado:
             query = query.where(Factura.estado == estado)
@@ -93,7 +147,7 @@ class BillingController:
         ).scalars().all()
         return FacturaListResponse(
             total=total,
-            items=[BillingController._to_response(db, f) for f in facturas],
+            items=BillingController._build_responses(db, facturas),
         )
 
     @staticmethod
@@ -261,20 +315,17 @@ class BillingController:
         return BillingController._to_response(db, factura)
 
     @staticmethod
-    def historial(db: Session, user: User) -> HistorialFacturacionResponse:
-        tenant_id = resolve_tenant_id(db, user)
+    def historial(db: Session, user: User,
+                  requested_tenant_id: Optional[int] = None) -> HistorialFacturacionResponse:
+        tenant_id = resolve_tenant_id(db, user, requested_tenant_id=requested_tenant_id)
         facturas = db.execute(
             select(Factura).where(Factura.idtenant == tenant_id)
             .order_by(Factura.fechaemision.desc())
         ).scalars().all()
-        items = [BillingController._to_response(db, f) for f in facturas]
+        items = BillingController._build_responses(db, facturas)
         total_facturado = sum((i.monto for i in items), Decimal("0"))
         total_cobrado = sum((i.monto - i.saldo for i in items), Decimal("0"))
-        cobros = db.execute(
-            select(func.count()).select_from(Cobro)
-            .join(Factura, Factura.idfactura == Cobro.idfactura)
-            .where(Factura.idtenant == tenant_id)
-        ).scalar_one()
+        cobros = sum(len(i.cobros) for i in items)
         return HistorialFacturacionResponse(
             idtenant=tenant_id,
             totalfacturado=total_facturado,
@@ -289,12 +340,13 @@ class BillingController:
 @router.get("", response_model=FacturaListResponse)
 def list_facturas(
     estado: Optional[str] = Query(None),
+    idtenant: Optional[int] = Query(None, ge=1),
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
     current_user: User = Depends(requires_facturacion),
 ):
-    return BillingController.list_facturas(db, current_user, estado, skip, limit)
+    return BillingController.list_facturas(db, current_user, estado, skip, limit, requested_tenant_id=idtenant)
 
 
 @router.get("/{idfactura}", response_model=FacturaResponse)
@@ -340,7 +392,8 @@ def checkout_factura(
 
 @history_router.get("/history", response_model=HistorialFacturacionResponse)
 def historial_facturacion(
+    idtenant: Optional[int] = Query(None, ge=1),
     db: Session = Depends(get_db),
     current_user: User = Depends(requires_facturacion),
 ):
-    return BillingController.historial(db, current_user)
+    return BillingController.historial(db, current_user, requested_tenant_id=idtenant)

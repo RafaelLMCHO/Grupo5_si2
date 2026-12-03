@@ -149,10 +149,11 @@
   color: #64748b;
 }
 
-.vencido {
-  color: #f87171;
-  font-weight: 700;
-}
+.vigencia-badge { font-weight: 700; }
+.vigencia-vencido { color: #f87171; }
+.vigencia-por_vencer { color: #fbbf24; }
+.vigencia-vigente { color: #6ee7b7; }
+.btn-copy-hash { margin-left: .45rem; background: transparent; border: 1px solid #475569; border-radius: 4px; color: #cbd5e1; cursor: pointer; font-size: .72rem; padding: .15rem .35rem; }
 
 .btn-sm-edit {
   background: transparent;

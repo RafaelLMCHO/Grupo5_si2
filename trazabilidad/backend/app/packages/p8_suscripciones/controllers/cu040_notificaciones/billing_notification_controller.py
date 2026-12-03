@@ -1,5 +1,6 @@
 """CU-040 - Notificar eventos de facturación (Web + Móvil)."""
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Optional
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.controllers.cu004_autenticacion.auth_controller import get_current_user
@@ -19,12 +20,13 @@ requires_notificaciones = require_roles("SuperAdministrador", "AdministradorEmpr
 @router.post("/notifications/process", response_model=NotificacionesFacturacionResponse)
 def procesar_notificaciones(
     body: ProcesarNotificacionesRequest,
+    idtenant: Optional[int] = Query(None, ge=1),
     db: Session = Depends(get_db),
     current_user: User = Depends(requires_notificaciones),
 ):
     if body.diasanticipacion < 0:
         raise HTTPException(status_code=400, detail="diasanticipacion debe ser >= 0.")
-    tenant_id = resolve_tenant_id(db, current_user)
+    tenant_id = resolve_tenant_id(db, current_user, requested_tenant_id=idtenant)
     eventos = billing_notifier.procesar_programadas(
         db, body.diasanticipacion, body.incluirvencidas, idtenant=tenant_id
     )
@@ -36,10 +38,11 @@ def procesar_notificaciones(
 
 @router.get("/notifications", response_model=NotificacionesFacturacionResponse)
 def historial_notificaciones(
+    idtenant: Optional[int] = Query(None, ge=1),
     db: Session = Depends(get_db),
     current_user: User = Depends(requires_notificaciones),
 ):
-    tenant_id = resolve_tenant_id(db, current_user)
+    tenant_id = resolve_tenant_id(db, current_user, requested_tenant_id=idtenant)
     notificaciones = billing_notifier.historial(db, tenant_id)
     items = [
         NotificacionFacturacionItem(

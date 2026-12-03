@@ -21,7 +21,7 @@ from app.models.cu005_bitacora.bitacora import Bitacora
 from app.models.cu002_usuarios.user import User
 from app.models.cu002_usuarios.usuario_tenant import UsuarioTenant
 from app.controllers.cu004_autenticacion.auth_controller import get_current_user
-from app.controllers.shared import get_bolivia_now, get_client_ip, require_roles
+from app.controllers.shared import get_bolivia_now, get_client_ip, require_roles, validar_fecha_no_futura
 from app.views.cu019_envios_logisticos.shipment_views import EnvioResponse
 from app.views.cu021_eventos_transporte.transport_views import (
     EnvioTimelineResponse,
@@ -165,6 +165,7 @@ class TransportEventController:
             )
 
         hora_bolivia = get_bolivia_now()
+        validar_fecha_no_futura(hora_bolivia, "fecha del evento")
         client_ip = get_client_ip(request)
         payload_hash = _calculate_payload_hash(envio.idenvio, body.tipoevento, body.idubicacion, hora_bolivia)
 

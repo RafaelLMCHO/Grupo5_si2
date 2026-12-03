@@ -1,5 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { CuotaResponse, ConsumirCuotaRequest } from '../../models/sprint4.model';
@@ -12,9 +12,11 @@ export class QuotasService {
   cuotasSignal = signal<CuotaResponse | null>(null);
   loadingSignal = signal<boolean>(false);
 
-  getQuotas(): Observable<CuotaResponse> {
+  getQuotas(idtenant?: number): Observable<CuotaResponse> {
     this.loadingSignal.set(true);
-    return this.http.get<CuotaResponse>(this.apiUrl).pipe(
+    let params = new HttpParams();
+    if (idtenant) params = params.set('idtenant', String(idtenant));
+    return this.http.get<CuotaResponse>(this.apiUrl, { params }).pipe(
       tap({ next: r => { this.cuotasSignal.set(r); this.loadingSignal.set(false); },
             error: () => this.loadingSignal.set(false) })
     );

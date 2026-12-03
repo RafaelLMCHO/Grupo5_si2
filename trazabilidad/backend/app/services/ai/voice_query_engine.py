@@ -793,12 +793,13 @@ def query_warranty_quality_data(
     filtros_fecha_dev = _condiciones_fecha(Devolucion.fechadevolucion, parsed)
     limite = parsed.limit or 10
 
-    # 1. Devoluciones agrupadas por producto y motivo
+    # Una devolución puede contener varias unidades; la métrica debe contar
+    # unidades afectadas, no cabeceras de devolución ni pólizas de garantía.
     stmt_dev = (
         select(
             Producto.nombre,
             Devolucion.motivo,
-            func.count(distinct(Devolucion.iddevolucion)).label("conteo"),
+            DevolucionUnidad.idunidad.label("idunidad"),
         )
         .join(Venta, Venta.idventa == Devolucion.idventa)
         .join(DevolucionUnidad, DevolucionUnidad.iddevolucion == Devolucion.iddevolucion)
@@ -806,28 +807,40 @@ def query_warranty_quality_data(
         .join(VarianteProducto, VarianteProducto.idvariante == UnidadProducto.idvariante)
         .join(Producto, Producto.idproducto == VarianteProducto.idproducto)
         .where(Venta.idtenant == tenant_id, *filtros_fecha_dev)
-        .group_by(Producto.nombre, Devolucion.motivo)
+        .distinct()
     )
     filas_dev = db.execute(stmt_dev).all()
 
     motivos_totales: Dict[str, int] = {}
-    prod_dev_map: Dict[str, int] = {}
+    prod_dev_unidades: Dict[str, set] = {}
     prod_motivo_map: Dict[str, Dict[str, int]] = {}
+    motivo_por_unidad: Dict[int, str] = {}
+    motivo_producto_por_unidad: Dict[Tuple[str, int], str] = {}
 
     for r in filas_dev:
         m = str(r.motivo)
-        cnt = int(r.conteo or 0)
-        motivos_totales[m] = motivos_totales.get(m, 0) + cnt
-        prod_dev_map[r.nombre] = prod_dev_map.get(r.nombre, 0) + cnt
-        if r.nombre not in prod_motivo_map:
-            prod_motivo_map[r.nombre] = {}
-        prod_motivo_map[r.nombre][m] = prod_motivo_map[r.nombre].get(m, 0) + cnt
+        # Un mismo equipo puede tener más de un registro histórico: para la
+        # tasa se cuenta una sola vez; para causas, cada devolución conserva
+        # su motivo de origen.
+        prod_dev_unidades.setdefault(r.nombre, set()).add(r.idunidad)
+        motivo_por_unidad.setdefault(r.idunidad, m)
+        motivo_producto_por_unidad.setdefault((r.nombre, r.idunidad), m)
 
-    # 2. Garantías por producto
+    # Una causa representativa por unidad garantiza que el gráfico suma el
+    # mismo total que el indicador de unidades afectadas.
+    for m in motivo_por_unidad.values():
+        motivos_totales[m] = motivos_totales.get(m, 0) + 1
+    for (producto, _), m in motivo_producto_por_unidad.items():
+        prod_motivo_map.setdefault(producto, {})[m] = prod_motivo_map.setdefault(producto, {}).get(m, 0) + 1
+
+    prod_dev_map = {producto: len(unidades) for producto, unidades in prod_dev_unidades.items()}
+
+    # Las garantías son pólizas de cobertura, no reclamos/fallas. Se informan
+    # por separado y nunca se suman al numerador de la tasa de fallas.
     stmt_gar = (
         select(
             Producto.nombre,
-            func.count(distinct(GarantiaUnidad.idgarantia)).label("conteo"),
+            func.count(distinct(GarantiaUnidad.idunidad)).label("conteo"),
         )
         .join(UnidadProducto, UnidadProducto.idunidad == GarantiaUnidad.idunidad)
         .join(VarianteProducto, VarianteProducto.idvariante == UnidadProducto.idvariante)
@@ -838,7 +851,8 @@ def query_warranty_quality_data(
     filas_gar = db.execute(stmt_gar).all()
     prod_gar_map = {r.nombre: int(r.conteo or 0) for r in filas_gar}
 
-    # 3. Total unidades vendidas por producto para calcular tasa de falla
+    # 3. Total unidades vendidas por producto para calcular la tasa. El límite
+    # explícito evita que datos históricos inconsistentes produzcan >100%.
     stmt_v = (
         select(
             Producto.nombre,
@@ -857,8 +871,8 @@ def query_warranty_quality_data(
         vend = prod_vendidas.get(p, 0)
         devs = prod_dev_map.get(p, 0)
         gars = prod_gar_map.get(p, 0)
-        total_incidencias = devs + gars
-        tasa = round((total_incidencias / max(vend, 1) * 100), 2)
+        unidades_afectadas = devs
+        tasa = round(min(100.0, unidades_afectadas / max(vend, 1) * 100), 2)
         motivo_top = "N/A"
         if p in prod_motivo_map:
             motivo_top = max(prod_motivo_map[p].items(), key=lambda x: x[1])[0]
@@ -869,28 +883,28 @@ def query_warranty_quality_data(
             "vendidas": vend,
             "garantias": gars,
             "devoluciones": devs,
-            "incidencias": total_incidencias,
+            "unidades_afectadas": unidades_afectadas,
             "tasa_falla": tasa,
             "motivo_principal": motivo_top,
         })
 
-    resumen_calidad.sort(key=lambda x: (x["incidencias"], x["tasa_falla"]), reverse=True)
+    resumen_calidad.sort(key=lambda x: (x["unidades_afectadas"], x["tasa_falla"]), reverse=True)
     top_calidad = resumen_calidad[:limite]
 
     total_garantias = sum(prod_gar_map.values())
     total_devoluciones = sum(prod_dev_map.values())
     total_vend = sum(prod_vendidas.values())
-    tasa_global = round(((total_garantias + total_devoluciones) / max(total_vend, 1) * 100), 2)
+    tasa_global = round(min(100.0, total_devoluciones / max(total_vend, 1) * 100), 2)
     motivo_mas_frecuente = max(motivos_totales.items(), key=lambda x: x[1])[0].replace("_", " ").title() if motivos_totales else "Defecto Fábrica"
 
-    table_headers = ["#", "Producto", "Vendidas", "Reclamos Garantía", "Devoluciones", "Tasa Falla %", "Causa Frecuente"]
+    table_headers = ["#", "Producto", "Vendidas", "Pólizas Garantía", "Unid. Devueltas", "Tasa Afectadas/Vendidas", "Causa Frecuente"]
     table_rows = [
         [
             idx,
             it["producto"],
             it["vendidas"],
             it["garantias"],
-            it["devoluciones"],
+            it["unidades_afectadas"],
             f"{it['tasa_falla']}%",
             it["motivo_principal"],
         ]
@@ -898,9 +912,9 @@ def query_warranty_quality_data(
     ]
 
     kpis = [
-        {"label": "Tasa Global de Incidencias", "value": f"{tasa_global}%", "trend": "Garantías + Devoluciones", "color": "#10B981" if tasa_global < 5.0 else "#EF4444"},
-        {"label": "Garantías Activas", "value": f"{total_garantias} und", "trend": "Pólizas Emitidas", "color": "#38BDF8"},
-        {"label": "Devoluciones Procesadas", "value": f"{total_devoluciones} casos", "trend": "Postventa", "color": "#F59E0B" if total_devoluciones > 0 else "#64748B"},
+        {"label": "Tasa Global de Afectadas", "value": f"{tasa_global}%", "trend": f"{total_devoluciones} unidades / {total_vend} vendidas", "color": "#10B981" if tasa_global < 5.0 else "#EF4444"},
+        {"label": "Pólizas de Garantía", "value": f"{total_garantias} und", "trend": "Cobertura emitida; no es reclamo", "color": "#38BDF8"},
+        {"label": "Unidades Devueltas", "value": f"{total_devoluciones} und", "trend": "Numerador de la tasa", "color": "#F59E0B" if total_devoluciones > 0 else "#64748B"},
         {"label": "Motivo Preponderante", "value": str(motivo_mas_frecuente), "trend": "Causa Raíz", "color": "#818CF8"},
     ]
 
@@ -909,7 +923,7 @@ def query_warranty_quality_data(
 
     chart = {
         "chart_type": "pie",
-        "title": "Distribución de Reclamos y Motivos de Devolución",
+        "title": f"Causas de devolución — {total_devoluciones} unidades afectadas",
         "labels": [l.replace("_", " ").title() for l in labels_chart],
         "datasets": [
             {
@@ -929,6 +943,8 @@ def query_warranty_quality_data(
         "raw_count": len(table_rows),
         "total_garantias": total_garantias,
         "total_devoluciones": total_devoluciones,
+        "unidades_afectadas": total_devoluciones,
+        "unidades_vendidas": total_vend,
         "tasa_global": tasa_global,
         "motivo_top": motivo_mas_frecuente,
     }

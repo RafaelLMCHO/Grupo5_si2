@@ -12,6 +12,7 @@ export interface Documento {
   numeroserie?: string | null;
   uuidpublico?: string | null;
   vencido?: boolean | null;
+  estado_vigencia?: 'vigente' | 'por_vencer' | 'vencido' | 'sin_vencimiento' | null;
 }
 
 export interface DocumentoListResponse {

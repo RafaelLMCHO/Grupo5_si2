@@ -44,3 +44,8 @@ class BulkQRRequest(BaseModel):
 class BulkQRResponse(BaseModel):
     total_generados: int
     items: List[GenerateQRResponse]
+
+
+class UnitQrListResponse(BaseModel):
+    total: int
+    items: List[UnitQrInfoResponse]

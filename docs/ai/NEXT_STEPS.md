@@ -7,6 +7,22 @@
 
 ---
 
+## 0. Cola Inmediata de Correcciones Post-Pruebas Web (2026-12-02)
+
+- [x] **Prioridad 0 (Prompts 1, 2, 3):** Aislamiento Bitácora/Notificaciones, Usuarios/Roles y matriz RBAC (`d7d0ccb`).
+- [x] **Prompt 4:** Trazabilidad (cadenas Apple completas con blockchain confirmado, chips sugeridos con eventos, búsqueda por Serie/IMEI/UUID, Ver Certificado Público).
+- [x] **Prompt 5:** Paginación real (`{ items, total }` / `X-Total-Count`) en Documentos, Unidades, QR, Compras, Recepciones, Envíos y Alertas + selectores de unidad con autocompletado remoto (`<app-unit-autocomplete>`).
+- [x] **Prompt 6:** Consistencia Facturación/Cuotas vs Dashboard, selector de empresa SuperAdmin en Facturación/Cuotas, bloqueo HTTP 429 por cuota excedida en usuarios/unidades/recepciones/reportes, auto-vencimiento de suscripciones expiradas, `"Ilimitado"` en Enterprise y saneamiento idempotente de facturas Trial (`seed_billing_quotas_prompt6.py`).
+- [x] **Prompt 7:** Validación de fecha no futura en eventos de transporte (`transport_event_controller.py`) y corrección cronológica idempotente en Supabase (`seed_chronology_prompt7.py`: `66` recepciones, `206` ingresos, `578` QRs).
+- [x] **Prompt 8:** Limpieza de datos `Test` en catálogo (`18` categorías, `16` certificaciones, `48` productos), recepción `parcial` automática (`reception_controller.py`), `12` compras pendientes CU-011, `7,692` IMEIs Luhn válidos y alineación de alertas/pagos/blockchain/tránsito (`seed_cleanup_prompt8.py`).
+- [x] **Prompt 9:** Documentos: filtro/badges de vigencia, copia de hash, SHA-256 local por archivo y auditoría de resultado.
+- [x] **Prompt 10:** Denuncias: listado/gestión por tenant, RBAC de resolución, botón al panel y deep-link post-login.
+- [x] **Prompt 11:** IA: tasa basada en unidades afectadas distintas, cobertura de garantía separada y causas de seed variadas.
+- [x] **Prompt 12:** helper único de fecha Bolivia (`dd/MM/yyyy`) aplicado a cuotas, facturación y recepciones; etiquetas de cuotas ya legibles.
+- [ ] **Siguiente — Prompt 13:** regresión completa. Reejecutar pruebas de documentos e IA contra la BD de pruebas antes del cierre.
+
+---
+
 ## 1. Contexto Operativo Inmediato
 
 Se ha completado en su totalidad la implementación y verificación de **Sprint 5**:

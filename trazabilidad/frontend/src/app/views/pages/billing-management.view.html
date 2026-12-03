@@ -12,6 +12,18 @@
     @if (successMessage()) { <div class="alert-success">{{ successMessage() }}</div> }
     @if (errorMessage()) { <div class="alert-error">{{ errorMessage() }}</div> }
 
+    @if (isSuperAdmin() && tenants().length > 0) {
+      <div class="filter-bar" style="margin-bottom:1rem">
+        <label>Empresa (Tenant)
+          <select [ngModel]="selectedTenantId()" (ngModelChange)="onTenantChange($event)">
+            @for (t of tenants(); track t.idtenant) {
+              <option [ngValue]="t.idtenant">{{ t.nombre }} (#{{ t.idtenant }})</option>
+            }
+          </select>
+        </label>
+      </div>
+    }
+
     <div class="tabs">
       <button [class.active]="activeTab() === 'facturas'" (click)="setTab('facturas')">Facturas (CU-039)</button>
       <button [class.active]="activeTab() === 'historial'" (click)="setTab('historial')">Historial de cobros</button>
@@ -27,7 +39,7 @@
               <strong>{{ f.numero }}</strong>
               <span class="badge" [ngClass]="f.estado === 'pagada' ? 'estado-pagada' : 'estado-pendiente'">{{ f.estado }}</span>
             </div>
-            <p class="muted">Emisión {{ f.fechaemision }} · Vence {{ f.fechavencimiento }}</p>
+            <p class="muted">Emisión {{ formatFecha(f.fechaemision) }} · Vence {{ formatFecha(f.fechavencimiento) }}</p>
             <p class="muted">Monto {{ f.monto }} {{ f.moneda }} · Saldo {{ f.saldo }}</p>
             @for (it of f.items; track it.idfacturadetalle) {
               <p class="muted">{{ it.concepto }} × {{ it.cantidad }} · {{ it.subtotal }}</p>
@@ -42,6 +54,16 @@
           </div>
         } @empty { <p class="muted">No hay facturas registradas.</p> }
       </div>
+      @if (totalFacturas() > 0) {
+        <app-pagination-bar
+          [total]="totalFacturas()"
+          [currentPage]="currentPage()"
+          [pageSize]="pageSize()"
+          itemLabel="facturas"
+          (pageChange)="onPageChange($event)"
+          (pageSizeChange)="onPageSizeChange($event)"
+        />
+      }
     }
 
     @if (activeTab() === 'historial') {
@@ -56,7 +78,7 @@
           <thead><tr><th>Número</th><th>Estado</th><th>Monto</th><th>Saldo</th><th>Vence</th></tr></thead>
           <tbody>
             @for (f of h.items; track f.idfactura) {
-              <tr><td>{{ f.numero }}</td><td>{{ f.estado }}</td><td>{{ f.monto }}</td><td>{{ f.saldo }}</td><td>{{ f.fechavencimiento }}</td></tr>
+              <tr><td>{{ f.numero }}</td><td>{{ f.estado }}</td><td>{{ f.monto }}</td><td>{{ f.saldo }}</td><td>{{ formatFecha(f.fechavencimiento) }}</td></tr>
             }
           </tbody>
         </table>

@@ -66,7 +66,9 @@ router = APIRouter(prefix="", tags=["Reportes de Sospecha (CU-023)"])
 
 _ROLES_NOTIFICABLES = ("AdministradorEmpresa", "GestorOperaciones")
 _ROLES_GESTION_REPORTES = ("AdministradorEmpresa", "GestorOperaciones", "Auditor")
+_ROLES_RESOLUCION_REPORTES = ("AdministradorEmpresa", "GestorOperaciones")
 _requires_gestion_reportes = require_roles(*_ROLES_GESTION_REPORTES)
+_requires_resolucion_reportes = require_roles(*_ROLES_RESOLUCION_REPORTES)
 
 # Formatos de imagen permitidos y límite de tamaño
 _ALLOWED_MIME_TYPES = {"image/jpeg", "image/png", "image/webp"}
@@ -497,7 +499,7 @@ def update_reporte_estado(
     body: UpdateReporteEstadoRequest,
     request: Request,
     db: Session = Depends(get_db),
-    current_user: User = Depends(_requires_gestion_reportes),
+    current_user: User = Depends(_requires_resolucion_reportes),
 ):
     tenant_id = resolve_tenant_id(db, current_user)
     estados_validos = {"pendiente", "en_revision", "resuelta", "rechazada"}

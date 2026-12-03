@@ -3,24 +3,26 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AlertService } from '../services/alert.service';
-import { UnitService } from '../services/unit.service';
+import { PaginationBarController } from '../shared/pagination-bar.controller';
+import { UnitAutocompleteController } from '../shared/unit-autocomplete.controller';
 import { Alerta, AlertaSummary, CreateAlertaRequest } from '../../models/alert.model';
 
 @Component({
   selector: 'app-alert-management',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, PaginationBarController, UnitAutocompleteController],
   templateUrl: '../../views/pages/alert-management.view.html',
   styleUrls: ['../../views/pages/alert-management.view.css']
 })
 export class AlertManagementController implements OnInit {
   private alertService = inject(AlertService);
-  private unitService = inject(UnitService);
 
   alerts = this.alertService.alertsSignal;
   total = this.alertService.totalSignal;
   isLoading = this.alertService.loadingSignal;
-  units = this.unitService.unitsSignal;
+
+  currentPage = signal<number>(1);
+  pageSize = signal<number>(20);
 
   summary = signal<AlertaSummary | null>(null);
 
@@ -76,17 +78,19 @@ export class AlertManagementController implements OnInit {
   ngOnInit(): void {
     this.loadAlerts();
     this.loadSummary();
-    this.unitService.getUnits('', '', undefined, 0, 100).subscribe();
   }
 
   loadAlerts(): void {
     this.errorMessage.set('');
+    const skip = (this.currentPage() - 1) * this.pageSize();
     this.alertService
       .getAlerts(
         this.selectedEstado(),
         this.selectedTipo(),
         this.selectedGravedad(),
-        this.selectedUnidad() ?? undefined
+        this.selectedUnidad() ?? undefined,
+        skip,
+        this.pageSize()
       )
       .subscribe({
         error: (err) => this.errorMessage.set(err?.error?.detail || 'Error al cargar alertas.')
@@ -101,8 +105,20 @@ export class AlertManagementController implements OnInit {
   }
 
   onFilter(): void {
+    this.currentPage.set(1);
     this.loadAlerts();
     this.loadSummary();
+  }
+
+  onPageChange(page: number): void {
+    this.currentPage.set(page);
+    this.loadAlerts();
+  }
+
+  onPageSizeChange(size: number): void {
+    this.pageSize.set(size);
+    this.currentPage.set(1);
+    this.loadAlerts();
   }
 
   openCreateModal(): void {

@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.controllers.cu004_autenticacion.auth_controller import get_current_user
 from app.controllers.shared import (
     get_bolivia_now, get_client_ip, get_idusuariotenant, require_roles, resolve_tenant_id,
+    validar_fecha_no_futura,
 )
 from app.db.session import get_db
 from app.models.cu002_usuarios.user import User
@@ -138,9 +139,13 @@ class SaleController:
         for detalle in body.detalles:
             total += Decimal(str(detalle.preciounitario)) * detalle.cantidad
 
+        fechaventa = get_bolivia_now()
+        # La fecha de venta la fija el servidor; se valida igual para blindar
+        # cualquier extension futura del contrato contra fechas futuras.
+        validar_fecha_no_futura(fechaventa, "fecha de venta")
         venta = Venta(
             idtenant=tenant_id, idcliente=body.idcliente,
-            fechaventa=get_bolivia_now(), total=total, estado="pendiente",
+            fechaventa=fechaventa, total=total, estado="pendiente",
         )
         db.add(venta)
         db.flush()

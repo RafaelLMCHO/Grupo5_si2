@@ -78,28 +78,28 @@
             <span class="q-icon">👥</span>
             <div>
               <span class="q-title">Usuarios</span>
-              <span class="q-val">Hasta {{ p.limiteusuarios }} cuentas</span>
+              <span class="q-val">{{ p.limiteusuarios != null ? ('Hasta ' + p.limiteusuarios + ' cuentas') : 'Ilimitado' }}</span>
             </div>
           </div>
           <div class="quota-item">
             <span class="q-icon">📦</span>
             <div>
               <span class="q-title">Unidades Físicas</span>
-              <span class="q-val">{{ p.limiteunidades }} dispositivos</span>
+              <span class="q-val">{{ p.limiteunidades != null ? (p.limiteunidades + ' dispositivos') : 'Ilimitado' }}</span>
             </div>
           </div>
           <div class="quota-item">
             <span class="q-icon">📊</span>
             <div>
               <span class="q-title">Reportes / Mes</span>
-              <span class="q-val">{{ p.limitereportesmes }} reportes</span>
+              <span class="q-val">{{ p.limitereportesmes != null ? (p.limitereportesmes + ' reportes') : 'Ilimitado' }}</span>
             </div>
           </div>
           <div class="quota-item">
             <span class="q-icon">💾</span>
             <div>
               <span class="q-title">Almacenamiento</span>
-              <span class="q-val">{{ p.limitealmacenamientomb }} MB</span>
+              <span class="q-val">{{ p.limitealmacenamientomb != null ? (p.limitealmacenamientomb + ' MB') : 'Ilimitado' }}</span>
             </div>
           </div>
         </div>
@@ -204,7 +204,7 @@
           <label>Plan de Suscripción *</label>
           <select class="form-control" [(ngModel)]="formSuscribir().idplan">
             <option *ngFor="let p of planes()" [value]="p.idplan">
-              {{ p.nombre }} - ${{ p.preciomensual }}/mes ({{ p.limiteunidades }} unidades)
+              {{ p.nombre }} - ${{ p.preciomensual }}/mes ({{ p.limiteunidades != null ? (p.limiteunidades + ' unidades') : 'Unidades ilimitadas' }})
             </option>
           </select>
         </div>

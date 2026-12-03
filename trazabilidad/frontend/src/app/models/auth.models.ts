@@ -384,6 +384,7 @@ export interface UnitItem {
   estado?: string;
   fechaingreso: string;
   fechaventa?: string;
+  total_eventos?: number;
   variante?: Variant;
   custodio?: Actor;
   ubicacion?: LocationItem;

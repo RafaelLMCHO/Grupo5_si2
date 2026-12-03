@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { PurchaseService } from '../services/purchase.service';
 import { ActorService } from '../services/actor.service';
 import { TenantCatalogService } from '../services/tenant-catalog.service';
+import { PaginationBarController } from '../shared/pagination-bar.controller';
 import { CompraItem, CompraDetalleCreate, CompraCreate } from '../../models/purchase.model';
 import { Actor } from '../../models/auth.models';
 import { TenantCatalogItem } from '../../models/auth.models';
@@ -12,7 +13,7 @@ import { TenantCatalogItem } from '../../models/auth.models';
 @Component({
   selector: 'app-purchase-management',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, PaginationBarController],
   templateUrl: '../../views/pages/purchase-management.view.html',
   styleUrls: ['../../views/pages/purchase-management.view.css']
 })
@@ -24,6 +25,9 @@ export class PurchaseManagementController implements OnInit {
   purchases = this.purchaseService.purchasesSignal;
   total = this.purchaseService.totalSignal;
   isLoading = this.purchaseService.loadingSignal;
+
+  currentPage = signal<number>(1);
+  pageSize = signal<number>(20);
 
   selectedEstado = signal<string>('');
   selectedPurchase = signal<CompraItem | null>(null);
@@ -84,12 +88,25 @@ export class PurchaseManagementController implements OnInit {
 
   loadPurchases(): void {
     this.errorMessage.set('');
-    this.purchaseService.getPurchases(this.selectedEstado()).subscribe({
+    const skip = (this.currentPage() - 1) * this.pageSize();
+    this.purchaseService.getPurchases(this.selectedEstado(), skip, this.pageSize()).subscribe({
       error: (err) => this.errorMessage.set(err.error?.detail || 'Error al cargar las compras.')
     });
   }
 
   onFilterChange(): void {
+    this.currentPage.set(1);
+    this.loadPurchases();
+  }
+
+  onPageChange(page: number): void {
+    this.currentPage.set(page);
+    this.loadPurchases();
+  }
+
+  onPageSizeChange(size: number): void {
+    this.pageSize.set(size);
+    this.currentPage.set(1);
     this.loadPurchases();
   }
 

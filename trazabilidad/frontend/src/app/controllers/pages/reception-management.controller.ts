@@ -5,14 +5,16 @@ import { RouterLink } from '@angular/router';
 import { ReceptionService } from '../services/reception.service';
 import { PurchaseService } from '../services/purchase.service';
 import { LocationService } from '../services/location.service';
+import { PaginationBarController } from '../shared/pagination-bar.controller';
 import { RecepcionItem, RecepcionDetalle, RecepcionCreate, RecepcionDetalleInput } from '../../models/reception.model';
 import { CompraItem } from '../../models/purchase.model';
 import { LocationItem } from '../../models/auth.models';
+import { formatBoliviaDate } from '../shared/date-format';
 
 @Component({
   selector: 'app-reception-management',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, PaginationBarController],
   templateUrl: '../../views/pages/reception-management.view.html',
   styleUrls: ['../../views/pages/reception-management.view.css']
 })
@@ -22,8 +24,12 @@ export class ReceptionManagementController implements OnInit {
   private locationService = inject(LocationService);
 
   recepciones = this.receptionService.recepcionesSignal;
+  total = this.receptionService.totalSignal;
   isLoading = this.receptionService.loadingSignal;
   locations = this.locationService.locationsSignal;
+
+  currentPage = signal<number>(1);
+  pageSize = signal<number>(20);
 
   compras = signal<CompraItem[]>([]);
   selectedEstado = signal<string>('');
@@ -60,9 +66,26 @@ export class ReceptionManagementController implements OnInit {
 
   loadRecepciones(): void {
     this.errorMessage.set('');
-    this.receptionService.getRecepciones(this.selectedEstado()).subscribe({
+    const skip = (this.currentPage() - 1) * this.pageSize();
+    this.receptionService.getRecepciones(this.selectedEstado(), undefined, skip, this.pageSize()).subscribe({
       error: (err) => this.errorMessage.set(err?.error?.detail || 'Error al cargar las recepciones.')
     });
+  }
+
+  onFilterChange(): void {
+    this.currentPage.set(1);
+    this.loadRecepciones();
+  }
+
+  onPageChange(page: number): void {
+    this.currentPage.set(page);
+    this.loadRecepciones();
+  }
+
+  onPageSizeChange(size: number): void {
+    this.pageSize.set(size);
+    this.currentPage.set(1);
+    this.loadRecepciones();
   }
 
   loadDropdownData(): void {
@@ -98,9 +121,7 @@ export class ReceptionManagementController implements OnInit {
   }
 
   formatDate(value?: string): string {
-    if (!value) return 'N/A';
-    const d = new Date(value);
-    return isNaN(d.getTime()) ? value : d.toLocaleString('es-BO');
+    return formatBoliviaDate(value, true);
   }
 
   // ---------- Registro de recepcion (CU-012) ----------

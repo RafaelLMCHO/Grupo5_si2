@@ -29,13 +29,15 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from sqlalchemy import bindparam, inspect as sa_inspect, select, text
+from sqlalchemy import bindparam, func, inspect as sa_inspect, select, text
 
 from app.controllers.shared import get_bolivia_now
 from app.db.session import SessionLocal
+from seed_date_utils import clamp_no_futuro, generar_par_imei, plan_etapas
 
 # P1 (shims historicos)
 from app.models.cu001_tenants.tenant import Tenant
+from app.models.cu002_usuarios.user import User
 from app.models.cu002_usuarios.usuario_tenant import UsuarioTenant
 from app.models.cu005_bitacora.bitacora import Bitacora
 from app.models.cu005_bitacora.notification import Notificacion
@@ -158,6 +160,23 @@ def sha(*partes: Any) -> str:
     return hashlib.sha256("|".join(str(p) for p in partes).encode("utf-8")).hexdigest()
 
 
+def venta_existente_por_unidad(db: Any, idunidad: int) -> Optional[Venta]:
+    """Resuelve la venta de una unidad por su asignacion estable.
+
+    ``Venta`` no tiene clave natural propia; la fecha puede variar entre
+    corridas (para no quedar en el futuro). ``VentaUnidad`` si es estable
+    porque depende de la serie de la unidad, de modo que re-ejecutar el seed
+    no duplica la venta.
+    """
+    idventa = db.execute(
+        select(VentaDetalle.idventa)
+        .join(VentaUnidad, VentaUnidad.idventadetalle == VentaDetalle.idventadetalle)
+        .where(VentaUnidad.idunidad == idunidad)
+        .limit(1)
+    ).scalar()
+    return db.get(Venta, idventa) if idventa else None
+
+
 class Cargador:
     """Inserta o reutiliza entidades por clave natural y registra sus IDs."""
 
@@ -173,6 +192,17 @@ class Cargador:
 
     def add(self, model: Any, filtros: Dict[str, Any], factory: Callable[[], Any]) -> Any:
         existente = self.get(model, **filtros)
+        if existente is not None:
+            self.omitidos[model.__tablename__] += 1
+            return existente
+        return self.add_si_falta(model, None, factory)
+
+    def add_si_falta(self, model: Any, existente: Any, factory: Callable[[], Any]) -> Any:
+        """Inserta ``factory()`` salvo que ``existente`` ya este en la BD.
+
+        Se usa para entidades sin clave natural estable (p. ej. ``Venta``),
+        resolviendo la existencia por una relacion estable como ``VentaUnidad``.
+        """
         if existente is not None:
             self.omitidos[model.__tablename__] += 1
             return existente
@@ -312,9 +342,9 @@ def poblar_tenant(db: Any, cargador: Cargador, tenant: Tenant, ahora: datetime) 
     if suscripcion is not None:
         fila_plan = db.get(Plan, suscripcion.idplan)
     monto_factura = (
-        fila_plan.preciomensual
-        if fila_plan and fila_plan.preciomensual
-        else Decimal("99.00")
+        Decimal(str(fila_plan.preciomensual))
+        if fila_plan and fila_plan.preciomensual is not None
+        else Decimal("0.00")
     )
 
     consumidor = cargador.add(
@@ -332,10 +362,13 @@ def poblar_tenant(db: Any, cargador: Cargador, tenant: Tenant, ahora: datetime) 
     for desplazamiento in range(-(MESES - 1), 1):
         anio, mes = anio_mes(ahora, desplazamiento)
         periodo = f"{anio:04d}-{mes:02d}"
+        # Plan canonico del periodo: seis etapas crecientes y nunca futuras.
+        plan = plan_etapas(anio, mes, ahora=ahora, jitter=f"{tt}-{periodo}")
+        es_periodo_actual = desplazamiento == 0
         unidades: List[UnidadProducto] = []
         eventos: List[EventoTrazabilidad] = []
         alerta_id: Optional[int] = None
-        fecha_ultima_venta = dia_en_mes(anio, mes, semilla(tt, periodo, "vta", 0), min_dia=13)
+        fecha_ultima_venta = plan["venta"]
         ultima_venta: Optional[Venta] = None
 
         # --- 1. Compra y recepcion -------------------------------------
@@ -347,14 +380,17 @@ def poblar_tenant(db: Any, cargador: Cargador, tenant: Tenant, ahora: datetime) 
                 idtenant=tt,
                 idproveedor=proveedores[0].idactor,
                 numeroorden=f"OC-{PREFIJO}-{tt:02d}-{periodo}",
-                fechacompra=dia_en_mes(anio, mes, s, max_dia=6).date(),
+                fechacompra=plan["compra"].date(),
                 totalusd=(precio_base * UNIDADES_POR_MES).quantize(Decimal("0.01")),
-                estado="recibida_total",
+                estado="recibida_parcial" if es_periodo_actual else "recibida_total",
             ),
         )
         cantidades = [4, 4, 4]
-        for idvariante, cantidad in zip(variantes, cantidades):
-            detalle = cargador.add(
+        for idx_detalle, (idvariante, cantidad) in enumerate(zip(variantes, cantidades)):
+            # El periodo en curso deja una recepcion parcial (recibido < esperado)
+            # para que el estado operativo sea coherente con el detalle.
+            recibida = cantidad - (1 if es_periodo_actual and idx_detalle == 0 else 0)
+            cargador.add(
                 CompraDetalle,
                 {"idcompra": compra.idcompra, "idvariante": idvariante},
                 lambda v=idvariante, c=cantidad: CompraDetalle(
@@ -371,19 +407,18 @@ def poblar_tenant(db: Any, cargador: Cargador, tenant: Tenant, ahora: datetime) 
                 idcompra=compra.idcompra,
                 idubicacion=ubicacion.idubicacion,
                 numerodocumento=f"REC-{PREFIJO}-{tt:02d}-{periodo}",
-                fecharecepcion=dia_en_mes(
-                    anio, mes, semilla(tt, periodo, "rec"), max_dia=10
-                ),
-                estado="completa",
+                fecharecepcion=plan["recepcion"],
+                estado="parcial" if es_periodo_actual else "completa",
             ),
         )
-        for idvariante, cantidad in zip(variantes, cantidades):
+        for idx_detalle, (idvariante, cantidad) in enumerate(zip(variantes, cantidades)):
+            recibida = cantidad - (1 if es_periodo_actual and idx_detalle == 0 else 0)
             cargador.add(
                 RecepcionDetalle,
                 {"idrecepcion": recepcion.idrecepcion, "idvariante": idvariante},
-                lambda r=recepcion, v=idvariante, n=cantidad: RecepcionDetalle(
+                lambda r=recepcion, v=idvariante, n=cantidad, rec=recibida: RecepcionDetalle(
                     idrecepcion=r.idrecepcion, idvariante=v,
-                    cantidadesperada=n, cantidadrecibida=n,
+                    cantidadesperada=n, cantidadrecibida=rec,
                 ),
             )
 
@@ -396,21 +431,27 @@ def poblar_tenant(db: Any, cargador: Cargador, tenant: Tenant, ahora: datetime) 
         for idx, estado in enumerate(estados):
             serie = f"{PREFIJO}-{tt:02d}-{periodo.replace('-', '')}-{idx:03d}"
             uuid_publico = sha("uuid", tt, periodo, idx)
-            fecha_ingreso = dia_en_mes(
-                anio, mes, semilla(tt, periodo, "ing", idx), max_dia=12
-            )
+            fecha_ingreso = plan["ingreso"] + timedelta(minutes=idx)
+            if fecha_ingreso >= plan["qr"]:
+                fecha_ingreso = plan["qr"] - timedelta(minutes=1)
             fecha_venta = (
-                dia_en_mes(anio, mes, semilla(tt, periodo, "ven", idx), min_dia=13)
+                min(plan["venta"] + timedelta(minutes=idx), ahora - timedelta(minutes=1))
                 if estado == "vendido" else None
             )
+            fecha_qr = min(
+                plan["qr"] + timedelta(minutes=idx),
+                plan["envio"] - timedelta(minutes=1),
+            )
+            imei1, imei2 = generar_par_imei(serie)
             unidad = cargador.add(
                 UnidadProducto,
                 {"numeroserie": serie},
-                lambda sr=serie, u=uuid_publico, fi=fecha_ingreso, fv=fecha_venta, e=estado, i=idx: UnidadProducto(
+                lambda sr=serie, u=uuid_publico, fi=fecha_ingreso, fv=fecha_venta, e=estado, i=idx, im1=imei1, im2=imei2: UnidadProducto(
                     idtenant=tt,
                     idvariante=variantes[i % len(variantes)],
                     numeroserie=sr,
-                    imei1=str(semilla("imei", sr))[:15],
+                    imei1=im1,
+                    imei2=im2,
                     uuidpublico=u,
                     idcustodioactual=tiendas[0].idactor,
                     idubicacionactual=ubicacion.idubicacion,
@@ -424,18 +465,18 @@ def poblar_tenant(db: Any, cargador: Cargador, tenant: Tenant, ahora: datetime) 
             qr = cargador.add(
                 CodigoQR,
                 {"tokenpublico": token},
-                lambda tkn=token, fi=fecha_ingreso: CodigoQR(
+                lambda tkn=token, fq=fecha_qr: CodigoQR(
                     idunidad=unidad.idunidad,
                     tokenpublico=tkn,
                     url=f"https://blockchain-production-8de2.up.railway.app/trace/{unidad.uuidpublico}",
-                    fechageneracion=fi,
+                    fechageneracion=fq,
                     activo=True,
                 ),
             )
-            fecha_consulta = fecha_ingreso + timedelta(days=2)
+            fecha_consulta = min(fecha_qr + timedelta(hours=1), ahora)
             cargador.add(
                 ConsultaTrazabilidad,
-                {"idcodigoqr": qr.idcodigoqr, "fechahora": fecha_consulta},
+                {"idcodigoqr": qr.idcodigoqr},
                 lambda c=qr, f=fecha_consulta: ConsultaTrazabilidad(
                     idcodigoqr=c.idcodigoqr, fechahora=f,
                     ip="190.2.10.10", paisaproximado="BO",
@@ -457,15 +498,14 @@ def poblar_tenant(db: Any, cargador: Cargador, tenant: Tenant, ahora: datetime) 
             ]
             for idx_tr, id_variante in enumerate(variantes_detalle):
                 serie_tr = f"{PREFIJO}-{tt:02d}-{periodo.replace('-', '')}-TR{idx_tr:03d}"
-                fecha_tr = dia_en_mes(
-                    anio, mes, semilla(tt, periodo, "trn", idx_tr), max_dia=12
-                )
+                fecha_tr = plan["ingreso"] + timedelta(minutes=idx_tr)
+                imei1_tr, imei2_tr = generar_par_imei(serie_tr)
                 cargador.add(
                     UnidadProducto,
                     {"numeroserie": serie_tr},
-                    lambda s=serie_tr, v=id_variante, f=fecha_tr: UnidadProducto(
+                    lambda s=serie_tr, v=id_variante, f=fecha_tr, im1=imei1_tr, im2=imei2_tr: UnidadProducto(
                         idtenant=tt, idvariante=v, numeroserie=s,
-                        imei1=str(semilla("imei", s))[:15],
+                        imei1=im1, imei2=im2,
                         uuidpublico=sha("uuid", s),
                         idcustodioactual=tiendas[0].idactor,
                         idubicacionactual=ubicacion.idubicacion,
@@ -483,9 +523,9 @@ def poblar_tenant(db: Any, cargador: Cargador, tenant: Tenant, ahora: datetime) 
                 idactordestino=tiendas[0].idactor,
                 idtransportista=transportistas[0].idactor,
                 codigoenvio=f"ENV-{PREFIJO}-{tt:02d}-{periodo}",
-                fechasalida=dia_en_mes(anio, mes, semilla(tt, periodo, "env"), max_dia=14),
-                fechaestimada=dia_en_mes(anio, mes, semilla(tt, periodo, "est"), min_dia=15),
-                fechaentrega=dia_en_mes(anio, mes, semilla(tt, periodo, "ent"), min_dia=20),
+                fechasalida=plan["envio"],
+                fechaestimada=min(plan["envio"] + timedelta(hours=2), ahora),
+                fechaentrega=min(plan["venta"], ahora),
                 estado="entregado",
                 trackingexterno=f"TRK-{PREFIJO}-{tt}-{periodo}",
             ),
@@ -501,8 +541,11 @@ def poblar_tenant(db: Any, cargador: Cargador, tenant: Tenant, ahora: datetime) 
         for idx in range(EVENTOS_POR_MES):
             tipo = TIPOS_EVENTO[((mes - 1) * EVENTOS_POR_MES + idx) % len(TIPOS_EVENTO)]
             descripcion = f"{PREFIJO} {tenant.nombre} · {periodo} · {tipo}"
-            fecha_evento = dia_en_mes(
-                anio, mes, semilla(tt, periodo, "evt", idx), min_dia=8
+            inicio_evt = plan["compra"]
+            fin_evt = plan["venta"]
+            fraccion_evt = 0.20 + 0.15 * idx
+            fecha_evento = clamp_no_futuro(
+                inicio_evt + (fin_evt - inicio_evt) * fraccion_evt, ahora
             )
             evento = cargador.add(
                 EventoTrazabilidad,
@@ -546,7 +589,7 @@ def poblar_tenant(db: Any, cargador: Cargador, tenant: Tenant, ahora: datetime) 
                     blocknumber=1000000 + semilla(p) % 100000,
                     network="sepolia", chainid="11155111",
                     contractaddress="0x" + sha("contract", p)[:40],
-                    fechaenvio=f, fechaconfirmacion=f + timedelta(minutes=2),
+                    fechaenvio=f, fechaconfirmacion=min(f + timedelta(minutes=2), ahora),
                     estado="confirmado", numeroconfirmaciones=12,
                 ),
             )
@@ -554,8 +597,10 @@ def poblar_tenant(db: Any, cargador: Cargador, tenant: Tenant, ahora: datetime) 
         # --- 5. Alertas ---------------------------------------------------
         for idx in range(ALERTAS_POR_MES):
             descripcion = f"{PREFIJO} alerta {tenant.nombre} {periodo} #{idx}"
-            fecha_alerta = dia_en_mes(
-                anio, mes, semilla(tt, periodo, "ala", idx), min_dia=10
+            fecha_alerta = clamp_no_futuro(
+                plan["ingreso"]
+                + (plan["venta"] - plan["ingreso"]) * (0.30 + 0.20 * idx),
+                ahora,
             )
             resuelta = idx == 0
             alerta = cargador.add(
@@ -568,7 +613,7 @@ def poblar_tenant(db: Any, cargador: Cargador, tenant: Tenant, ahora: datetime) 
                     tipoalerta=TIPOS_ALERTA[(i + mes) % len(TIPOS_ALERTA)],
                     descripcion=d, gravedad=GRAVEDADES[i % len(GRAVEDADES)],
                     fechadeteccion=f,
-                    fecharesolucion=f + timedelta(hours=3) if r else None,
+                    fecharesolucion=min(f + timedelta(hours=3), ahora) if r else None,
                     estado="resuelta" if r else "en_proceso",
                     idusuarioresolutor=idusuario if r else None,
                 ),
@@ -586,13 +631,15 @@ def poblar_tenant(db: Any, cargador: Cargador, tenant: Tenant, ahora: datetime) 
             if not asignadas:
                 break
             total = (precio_base * cantidad).quantize(Decimal("0.01"))
-            fecha_venta = dia_en_mes(
-                anio, mes, semilla(tt, periodo, "vta", idx), min_dia=13
+            fecha_venta = min(
+                plan["venta"] + timedelta(minutes=idx),
+                ahora - timedelta(minutes=1),
             )
             fecha_ultima_venta = fecha_venta
-            venta = cargador.add(
+            venta_existente = venta_existente_por_unidad(db, asignadas[0].idunidad)
+            venta = cargador.add_si_falta(
                 Venta,
-                {"idcliente": consumidor.idactor, "fechaventa": fecha_venta},
+                venta_existente,
                 lambda f=fecha_venta, t=total: Venta(
                     idtenant=tt, idcliente=consumidor.idactor,
                     fechaventa=f, total=t, estado="entregada",
@@ -615,12 +662,14 @@ def poblar_tenant(db: Any, cargador: Cargador, tenant: Tenant, ahora: datetime) 
                         idventadetalle=d.idventadetalle, idunidad=u.idunidad
                     ),
                 )
-            fecha_pago = fecha_venta + timedelta(
-                days=1 + semilla(tt, periodo, "pgo", idx) % 3
+            fecha_pago = min(
+                fecha_venta + timedelta(hours=2 + semilla(tt, periodo, "pgo", idx) % 3),
+                ahora,
             )
+            fecha_pago = max(fecha_pago, fecha_venta)
             cargador.add(
                 Pago,
-                {"idventa": venta.idventa, "fechapago": fecha_pago},
+                {"idventa": venta.idventa},
                 lambda v=venta, t=total, f=fecha_pago, i=idx: Pago(
                     idventa=v.idventa, metodopago=METODOS_PAGO[i % len(METODOS_PAGO)],
                     monto=t, fechapago=f, estado="completado",
@@ -630,9 +679,7 @@ def poblar_tenant(db: Any, cargador: Cargador, tenant: Tenant, ahora: datetime) 
         # Una garantía por unidad vendida: así cada producto del catálogo
         # conserva métricas reales en la ficha detallada de 36 meses.
         for idx_gar, u_garantia in enumerate(unidades_vendidas):
-            ini = dia_en_mes(
-                anio, mes, semilla(tt, periodo, "gar", idx_gar), min_dia=14
-            ).date()
+            ini = min(plan["venta"], ahora).date()
             cargador.add(
                 GarantiaUnidad,
                 {"idunidad": u_garantia.idunidad},
@@ -646,13 +693,13 @@ def poblar_tenant(db: Any, cargador: Cargador, tenant: Tenant, ahora: datetime) 
         if estado_extra == "devuelto" and ultima_venta is not None:
             u_devuelta = next((u for u in unidades if u.estado == "devuelto"), None)
             if u_devuelta is not None:
-                fecha_dev = fecha_ultima_venta + timedelta(days=6)
+                fecha_dev = min(fecha_ultima_venta + timedelta(days=6), ahora)
                 dev = cargador.add(
                     Devolucion,
-                    {"idventa": ultima_venta.idventa, "fechadevolucion": fecha_dev},
+                    {"idventa": ultima_venta.idventa},
                     lambda v=ultima_venta, f=fecha_dev: Devolucion(
                         idventa=v.idventa, fechadevolucion=f,
-                        motivo="daño_transporte",
+                        motivo=("daño_transporte", "defecto_fabrica", "insatisfaccion_cliente")[tt % 3],
                         descripcion=f"{PREFIJO} devolucion {periodo}",
                         estado="procesada",
                     ),
@@ -668,9 +715,7 @@ def poblar_tenant(db: Any, cargador: Cargador, tenant: Tenant, ahora: datetime) 
         # --- 7. Documentos, bitacora y notificaciones ---------------------
         for idx in range(DOCUMENTOS_POR_MES):
             nombre = f"{PREFIJO}-DOC-{tt}-{periodo}-{idx}"
-            fecha_emision = dia_en_mes(
-                anio, mes, semilla(tt, periodo, "doc", idx), min_dia=9
-            ).date()
+            fecha_emision = min(plan["ingreso"], ahora).date()
             unidad_doc = unidades[idx % len(unidades)]
             cargador.add(
                 DocumentoUnidad,
@@ -684,31 +729,32 @@ def poblar_tenant(db: Any, cargador: Cargador, tenant: Tenant, ahora: datetime) 
                 ),
             )
 
-        fecha_aud = dia_en_mes(anio, mes, semilla(tt, periodo, "bit"), min_dia=11)
+        fecha_aud = clamp_no_futuro(plan["venta"], ahora)
         id_venta_aud = ultima_venta.idventa if ultima_venta is not None else None
+        entidad_aud = f"{PREFIJO}-VENTA-{periodo}"
         cargador.add(
             Bitacora,
             {"idusuariotenant": ut.idusuariotenant, "accion": "POST",
-             "entidad": f"{PREFIJO}-VENTA", "fechahora": fecha_aud},
-            lambda u=ut, f=fecha_aud, iv=id_venta_aud: Bitacora(
+             "entidad": entidad_aud},
+            lambda u=ut, f=fecha_aud, iv=id_venta_aud, e=entidad_aud: Bitacora(
                 idusuariotenant=u.idusuariotenant, accion="POST",
-                entidad=f"{PREFIJO}-VENTA", identidad=iv,
+                entidad=e, identidad=iv,
                 ip="127.0.0.1", fechahora=f,
             ),
         )
-        fecha_not = fecha_aud + timedelta(hours=1)
+        fecha_not = min(fecha_aud + timedelta(hours=1), ahora)
         titulo_not = f"{PREFIJO} Resumen mensual {periodo}"
         cargador.add(
             Notificacion,
-            {"idusuariotenant": ut.idusuariotenant, "titulo": titulo_not,
-             "fechaenvio": fecha_not},
+            {"idusuariotenant": ut.idusuariotenant, "titulo": titulo_not},
             lambda u=ut, t=titulo_not, f=fecha_not: Notificacion(
                 idusuariotenant=u.idusuariotenant, titulo=t,
                 contenido=(
                     f"Se registraron {VENTAS_POR_MES} ventas y "
                     f"{UNIDADES_POR_MES} unidades en {periodo}."
                 ),
-                leida=True, fechaenvio=f, fechalectura=f + timedelta(hours=2),
+                leida=True, fechaenvio=f,
+                fechalectura=min(f + timedelta(hours=2), ahora),
                 enlaceaccion="/reports",
             ),
         )
@@ -721,8 +767,8 @@ def poblar_tenant(db: Any, cargador: Cargador, tenant: Tenant, ahora: datetime) 
             ticket_base = f"{PREFIJO}-{tt}-{periodo}"
             for idx_rep, unidad_rep in enumerate(unidades):
                 ticket = f"{ticket_base}-U{idx_rep:02d}"
-                fecha_rep = dia_en_mes(
-                    anio, mes, semilla(tt, periodo, "rep", idx_rep), min_dia=16
+                fecha_rep = clamp_no_futuro(
+                    plan["venta"] + timedelta(hours=idx_rep), ahora
                 )
                 reporte = cargador.add(
                     ReporteSospecha,
@@ -753,50 +799,136 @@ def poblar_tenant(db: Any, cargador: Cargador, tenant: Tenant, ahora: datetime) 
                 )
 
         # --- 9. Cuotas y facturacion --------------------------------------
+        fecha_uso = min(fecha_aud, ahora)
+        inicio_periodo = datetime(anio, mes, 1)
+        fin_periodo = datetime(anio + mes // 12, mes % 12 + 1, 1)
+        reportes_periodo = int(
+            db.execute(
+                select(func.count(Bitacora.idbitacora))
+                .join(UsuarioTenant, UsuarioTenant.idusuariotenant == Bitacora.idusuariotenant)
+                .where(
+                    UsuarioTenant.idtenant == tt,
+                    Bitacora.entidad.in_(["Reports", "Ai"]),
+                    Bitacora.fechahora >= inicio_periodo,
+                    Bitacora.fechahora < fin_periodo,
+                )
+            ).scalar()
+            or 0
+        )
+        uso_usuarios = (
+            db.execute(
+                select(func.count(func.distinct(User.idusuario)))
+                .join(UsuarioTenant, UsuarioTenant.idusuario == User.idusuario)
+                .where(UsuarioTenant.idtenant == tt, User.activo.is_(True))
+            ).scalar()
+            or len(usuarios_ut)
+        )
+        uso_unidades = (
+            db.execute(
+                select(func.count(UnidadProducto.idunidad)).where(
+                    UnidadProducto.idtenant == tt,
+                    UnidadProducto.fechaingreso >= inicio_periodo,
+                    UnidadProducto.fechaingreso < fin_periodo,
+                )
+            ).scalar()
+            or 0
+        )
         cargador.add(
             UsoPlan,
             {"idtenant": tt, "periodo": periodo},
-            lambda t_=tt, p=periodo, f=fecha_aud: UsoPlan(
-                idtenant=t_, periodo=p, reportesgenerados=4,
-                unidadesregistradas=UNIDADES_POR_MES, usuariosactivos=len(usuarios_ut),
+            lambda t_=tt, p=periodo, f=fecha_uso, uu=uso_unidades, uac=uso_usuarios, rp=reportes_periodo: UsoPlan(
+                idtenant=t_, periodo=p, reportesgenerados=rp,
+                unidadesregistradas=uu, usuariosactivos=uac,
                 actualizadoen=f,
             ),
         )
-        numero_factura = f"FAC-{PREFIJO}-{tt:02d}-{periodo.replace('-', '')}"
-        emision = dia_en_mes(anio, mes, semilla(tt, periodo, "fac"), min_dia=15)
-        factura = cargador.add(
-            Factura,
-            {"idtenant": tt, "numero": numero_factura},
-            lambda n=numero_factura, e=emision, m=monto_factura: Factura(
-                idtenant=tt,
-                idsuscripcion=suscripcion.idsuscripcion if suscripcion else None,
-                numero=n, fechaemision=e, fechavencimiento=e + timedelta(days=30),
-                monto=m, moneda="USD", estado="pagada",
-            ),
-        )
-        cargador.add(
-            FacturaDetalle,
-            {"idfactura": factura.idfactura, "concepto": "Suscripcion mensual"},
-            lambda f_=factura, m=monto_factura: FacturaDetalle(
-                idfactura=f_.idfactura, concepto="Suscripcion mensual",
-                cantidad=1, preciounitario=m, subtotal=m,
-            ),
-        )
-        cargador.add(
-            Cobro,
-            {"idfactura": factura.idfactura, "fechacobro": emision + timedelta(days=5)},
-            lambda f_=factura, e=emision, m=monto_factura: Cobro(
-                idfactura=f_.idfactura, fechacobro=e + timedelta(days=5),
-                monto=m, metodopago="transferencia",
-                referencia=f"TRX-{PREFIJO}-{tt}-{periodo}",
-                estado="completado",
-            ),
-        )
+        if monto_factura > 0:
+            numero_factura = f"FAC-{PREFIJO}-{tt:02d}-{periodo.replace('-', '')}"
+            emision = min(dia_en_mes(anio, mes, semilla(tt, periodo, "fac"), min_dia=15), ahora)
+            factura = cargador.add(
+                Factura,
+                {"idtenant": tt, "numero": numero_factura},
+                lambda n=numero_factura, e=emision, m=monto_factura: Factura(
+                    idtenant=tt,
+                    idsuscripcion=suscripcion.idsuscripcion if suscripcion else None,
+                    numero=n, fechaemision=e, fechavencimiento=e + timedelta(days=30),
+                    monto=m, moneda="USD", estado="pagada",
+                ),
+            )
+            cargador.add(
+                FacturaDetalle,
+                {"idfactura": factura.idfactura, "concepto": "Suscripcion mensual"},
+                lambda f_=factura, m=monto_factura: FacturaDetalle(
+                    idfactura=f_.idfactura, concepto="Suscripcion mensual",
+                    cantidad=1, preciounitario=m, subtotal=m,
+                ),
+            )
+            cargador.add(
+                Cobro,
+                {"idfactura": factura.idfactura, "fechacobro": min(emision + timedelta(days=5), ahora)},
+                lambda f_=factura, e=emision, m=monto_factura: Cobro(
+                    idfactura=f_.idfactura, fechacobro=min(e + timedelta(days=5), ahora),
+                    monto=m, metodopago="transferencia",
+                    referencia=f"TRX-{PREFIJO}-{tt}-{periodo}",
+                    estado="completado",
+                ),
+            )
 
+    _crear_compras_pendientes(
+        db, cargador, tenant, ahora, variantes, proveedores, precio_base
+    )
     poblar_senal_comercial_top10(
         db, cargador, tenant, ahora, variantes,
         ubicacion, tiendas, proveedores, transportistas, idusuario,
     )
+
+
+def _crear_compras_pendientes(
+    db: Any,
+    cargador: Cargador,
+    tenant: Tenant,
+    ahora: datetime,
+    variantes: List[int],
+    proveedores: List[ActorCadena],
+    precio_base: Decimal,
+    cantidad: int = 2,
+) -> None:
+    """Deja 2 compras en estado ``pendiente`` por empresa (CU-011).
+
+    Se usan claves naturales propias (``OC-PEND-*``) para que la re-ejecucion
+    sea idempotente y no colisione con las ordenes mensuales ``OC-HIST-*``.
+    """
+    tt = tenant.idtenant
+    if not variantes:
+        return
+    for idx in range(cantidad):
+        numero = f"OC-PEND-{PREFIJO}-{tt:02d}-{idx + 1:02d}"
+        fecha_compra = (ahora - timedelta(days=idx + 1, hours=idx)).date()
+        compra = cargador.add(
+            Compra,
+            {"numeroorden": numero},
+            lambda n=numero, f=fecha_compra: Compra(
+                idtenant=tt,
+                idproveedor=proveedores[0].idactor,
+                numeroorden=n,
+                fechacompra=f,
+                totalusd=(precio_base * Decimal("4.00")).quantize(Decimal("0.01")),
+                estado="pendiente",
+            ),
+        )
+        for idvariante in variantes[:2]:
+            costo = (precio_base * Decimal("0.6")).quantize(Decimal("0.01"))
+            cargador.add(
+                CompraDetalle,
+                {"idcompra": compra.idcompra, "idvariante": idvariante},
+                lambda c=compra, v=idvariante, co=costo: CompraDetalle(
+                    idcompra=c.idcompra,
+                    idvariante=v,
+                    cantidad=2,
+                    costounitariousd=co,
+                    subtotalusd=(co * 2).quantize(Decimal("0.01")),
+                ),
+            )
 
 
 def seleccionar_variantes_top10(
@@ -901,36 +1033,43 @@ def poblar_senal_comercial_top10(
     for desplazamiento in range(-(MESES - 1), 1):
         anio, mes = anio_mes(ahora, desplazamiento)
         periodo = f"{anio:04d}-{mes:02d}"
+        plan = plan_etapas(anio, mes, ahora=ahora, jitter=f"{PREFIJO_EXTRA}-{tt}-{periodo}")
 
         for idx, (idvariante, _idproducto, precio) in enumerate(elegidas):
             clave = f"{PREFIJO_EXTRA}-{tt:02d}-{periodo.replace('-', '')}-P{idx:02d}"
             serie = f"{clave}-V"
             uuid_publico = sha("uuid", serie)
             token = f"{PREFIJO_EXTRA.lower()}-{tt}-{periodo}-{idx:02d}"
-            fecha_ingreso = dia_en_mes(
-                anio, mes, semilla(tt, periodo, PREFIJO_EXTRA, idx, "ing"), max_dia=12
+            fecha_ingreso = plan["ingreso"] + timedelta(minutes=idx)
+            fecha_venta = min(
+                plan["venta"] + timedelta(minutes=idx), ahora - timedelta(minutes=1)
             )
-            fecha_venta = dia_en_mes(
-                anio, mes, semilla(tt, periodo, PREFIJO_EXTRA, idx, "ven"), min_dia=13
+            fecha_pago = max(
+                fecha_venta,
+                min(fecha_venta + timedelta(hours=2), ahora),
             )
-            fecha_pago = fecha_venta + timedelta(
-                days=1 + semilla(tt, periodo, PREFIJO_EXTRA, idx, "pgo") % 3
+            fecha_evento = fecha_venta
+            fecha_alerta = clamp_no_futuro(
+                plan["ingreso"]
+                + (plan["venta"] - plan["ingreso"]) * 0.40,
+                ahora,
             )
-            fecha_evento = dia_en_mes(
-                anio, mes, semilla(tt, periodo, PREFIJO_EXTRA, idx, "evt"), min_dia=8
+            fecha_qr = min(
+                plan["qr"] + timedelta(minutes=idx),
+                plan["envio"] - timedelta(minutes=1),
             )
-            fecha_alerta = dia_en_mes(
-                anio, mes, semilla(tt, periodo, PREFIJO_EXTRA, idx, "ala"), min_dia=10
-            )
+            if fecha_ingreso >= fecha_qr:
+                fecha_ingreso = fecha_qr - timedelta(minutes=1)
             total_precio = precio.quantize(Decimal("0.01"))
 
             # --- Unidad vendida (inventario) y, a veces, stock disponible ---
+            imei1_v, imei2_v = generar_par_imei(serie)
             unidad = cargador.add(
                 UnidadProducto,
                 {"numeroserie": serie},
-                lambda s=serie, v=idvariante, u=uuid_publico, fi=fecha_ingreso, fv=fecha_venta: UnidadProducto(
+                lambda s=serie, v=idvariante, u=uuid_publico, fi=fecha_ingreso, fv=fecha_venta, im1=imei1_v, im2=imei2_v: UnidadProducto(
                     idtenant=tt, idvariante=v, numeroserie=s,
-                    imei1=str(semilla("imei", s))[:15], uuidpublico=u,
+                    imei1=im1, imei2=im2, uuidpublico=u,
                     idcustodioactual=tiendas[0].idactor,
                     idubicacionactual=ubicacion.idubicacion,
                     estado="vendido", fechaingreso=fi, fechaventa=fv,
@@ -938,15 +1077,16 @@ def poblar_senal_comercial_top10(
             )
             if mes % 3 == 0:
                 serie_disponible = f"{clave}-D"
+                imei1_d, imei2_d = generar_par_imei(serie_disponible)
                 cargador.add(
                     UnidadProducto,
                     {"numeroserie": serie_disponible},
-                    lambda s=serie_disponible, v=idvariante: UnidadProducto(
+                    lambda s=serie_disponible, v=idvariante, fi=fecha_ingreso, im1=imei1_d, im2=imei2_d: UnidadProducto(
                         idtenant=tt, idvariante=v, numeroserie=s,
-                        imei1=str(semilla("imei", s))[:15], uuidpublico=sha("uuid", s),
+                        imei1=im1, imei2=im2, uuidpublico=sha("uuid", s),
                         idcustodioactual=tiendas[0].idactor,
                         idubicacionactual=ubicacion.idubicacion,
-                        estado="disponible", fechaingreso=fecha_ingreso,
+                        estado="disponible", fechaingreso=fi,
                     ),
                 )
 
@@ -954,16 +1094,16 @@ def poblar_senal_comercial_top10(
             qr = cargador.add(
                 CodigoQR,
                 {"tokenpublico": token},
-                lambda tkn=token, fi=fecha_ingreso, u=unidad: CodigoQR(
+                lambda tkn=token, fq=fecha_qr, u=unidad: CodigoQR(
                     idunidad=u.idunidad, tokenpublico=tkn,
                     url=f"https://blockchain-production-8de2.up.railway.app/trace/{u.uuidpublico}",
-                    fechageneracion=fi, activo=True,
+                    fechageneracion=fq, activo=True,
                 ),
             )
-            fecha_consulta = fecha_ingreso + timedelta(days=2)
+            fecha_consulta = min(fecha_qr + timedelta(hours=1), ahora)
             cargador.add(
                 ConsultaTrazabilidad,
-                {"idcodigoqr": qr.idcodigoqr, "fechahora": fecha_consulta},
+                {"idcodigoqr": qr.idcodigoqr},
                 lambda c=qr, f=fecha_consulta: ConsultaTrazabilidad(
                     idcodigoqr=c.idcodigoqr, fechahora=f,
                     ip="190.2.11.11", paisaproximado="BO",
@@ -973,9 +1113,10 @@ def poblar_senal_comercial_top10(
 
             # --- Venta registrada, detalle, asignación y pago --------------
             consumidor = consumidores_extra[idx]
-            venta = cargador.add(
+            venta_existente = venta_existente_por_unidad(db, unidad.idunidad)
+            venta = cargador.add_si_falta(
                 Venta,
-                {"idcliente": consumidor.idactor, "fechaventa": fecha_venta},
+                venta_existente,
                 lambda f=fecha_venta, t=total_precio, c=consumidor: Venta(
                     idtenant=tt, idcliente=c.idactor, fechaventa=f,
                     total=t, estado="entregada",
@@ -998,7 +1139,7 @@ def poblar_senal_comercial_top10(
             )
             cargador.add(
                 Pago,
-                {"idventa": venta.idventa, "fechapago": fecha_pago},
+                {"idventa": venta.idventa},
                 lambda v=venta, t=total_precio, f=fecha_pago, i=idx: Pago(
                     idventa=v.idventa, metodopago=METODOS_PAGO[i % len(METODOS_PAGO)],
                     monto=t, fechapago=f, estado="completado",
@@ -1046,7 +1187,7 @@ def poblar_senal_comercial_top10(
                     blocknumber=2000000 + semilla(p) % 100000,
                     network="sepolia", chainid="11155111",
                     contractaddress="0x" + sha("contract", p)[:40],
-                    fechaenvio=f, fechaconfirmacion=f + timedelta(minutes=2),
+                    fechaenvio=f, fechaconfirmacion=min(f + timedelta(minutes=2), ahora),
                     estado="confirmado", numeroconfirmaciones=12,
                 ),
             )
@@ -1079,13 +1220,13 @@ def poblar_senal_comercial_top10(
 
             # --- Devolución y documento (cadencia bimensual) ---------------
             if mes % 6 == 0:
-                fecha_dev = fecha_venta + timedelta(days=6)
+                fecha_dev = min(fecha_venta + timedelta(days=6), ahora)
                 devolucion = cargador.add(
                     Devolucion,
-                    {"idventa": venta.idventa, "fechadevolucion": fecha_dev},
+                    {"idventa": venta.idventa},
                     lambda v=venta, f=fecha_dev, p=periodo: Devolucion(
                         idventa=v.idventa, fechadevolucion=f,
-                        motivo="daño_transporte",
+                        motivo=("daño_transporte", "defecto_fabrica", "producto_incorrecto")[idx % 3],
                         descripcion=f"{PREFIJO_EXTRA} devolucion {p}",
                         estado="procesada",
                     ),
@@ -1098,9 +1239,7 @@ def poblar_senal_comercial_top10(
                     ),
                 )
                 nombre_doc = f"{PREFIJO_EXTRA}-DOC-{tt}-{periodo}-P{idx:02d}"
-                fecha_doc = dia_en_mes(
-                    anio, mes, semilla(tt, periodo, PREFIJO_EXTRA, idx, "doc"), min_dia=9
-                ).date()
+                fecha_doc = min(plan["ingreso"], ahora).date()
                 cargador.add(
                     DocumentoUnidad,
                     {"idunidad": unidad.idunidad, "nombre": nombre_doc},
@@ -1116,8 +1255,8 @@ def poblar_senal_comercial_top10(
             # --- Reporte de sospecha con evidencia (cada 3 meses) ----------
             if mes % 3 == 0:
                 ticket = f"{PREFIJO_EXTRA}-{tt}-{periodo}-P{idx:02d}"
-                fecha_reporte = dia_en_mes(
-                    anio, mes, semilla(tt, periodo, PREFIJO_EXTRA, idx, "rep"), min_dia=16
+                fecha_reporte = clamp_no_futuro(
+                    fecha_venta + timedelta(hours=1 + idx), ahora
                 )
                 reporte = cargador.add(
                     ReporteSospecha,
@@ -1174,14 +1313,12 @@ def poblar_senal_comercial_top10(
                 ).scalars().first()
                 if venta_base is None:
                     continue
-                fecha_devolucion = dia_en_mes(
-                    anio, mes,
-                    semilla(tt, periodo, PREFIJO_EXTRA, "devbase", unidad_base.idunidad),
-                    min_dia=20,
+                fecha_devolucion = min(
+                    venta_base.fechaventa + timedelta(hours=2), ahora
                 )
                 devolucion_base = cargador.add(
                     Devolucion,
-                    {"idventa": venta_base.idventa, "fechadevolucion": fecha_devolucion},
+                    {"idventa": venta_base.idventa},
                     lambda v=venta_base, f=fecha_devolucion, p=periodo: Devolucion(
                         idventa=v.idventa, fechadevolucion=f,
                         motivo="daño_transporte",

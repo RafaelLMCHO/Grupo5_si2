@@ -103,6 +103,10 @@ class ReportController:
             .where(EventoTrazabilidad.idtenant == tenant_id)
         ).scalar_one()
 
+        from app.packages.p8_suscripciones.controllers.cu037_suscripciones.subscription_controller import SubscriptionService
+        from app.packages.p8_suscripciones.controllers.cu038_cuotas.quota_controller import QuotaController
+
+        SubscriptionService.sincronizar_vencidas(db, idtenant=tenant_id)
         suscripcion = db.execute(
             select(Plan.nombre, Suscripcion.estado)
             .join(Plan, Plan.idplan == Suscripcion.idplan)
@@ -112,9 +116,7 @@ class ReportController:
         ).first()
 
         periodo = get_bolivia_now().strftime("%Y-%m")
-        uso = db.execute(
-            select(UsoPlan).where(UsoPlan.idtenant == tenant_id, UsoPlan.periodo == periodo)
-        ).scalar_one_or_none()
+        consumo = QuotaController.get_real_usage_counts(db, tenant_id, periodo)
 
         return ReporteResumenResponse(
             idtenant=tenant_id,
@@ -129,11 +131,7 @@ class ReportController:
             totaleventos=eventos,
             eventosblockchain=blockchain,
             planesusados=f"{suscripcion[0]} ({suscripcion[1]})" if suscripcion else None,
-            consumomes={
-                "reportesgenerados": uso.reportesgenerados,
-                "unidadesregistradas": uso.unidadesregistradas,
-                "usuariosactivos": uso.usuariosactivos,
-            } if uso else None,
+            consumomes=consumo,
         )
 
     @staticmethod
@@ -206,6 +204,12 @@ class ReportController:
 
     @staticmethod
     def pdf(db: Session, user: User) -> bytes:
+        from app.packages.p8_suscripciones.controllers.cu038_cuotas.quota_controller import QuotaController
+
+        tenant_id = resolve_tenant_id(db, user)
+        QuotaController.enforce_quota(
+            db, tenant_id, "reportesgenerados", 1, auto_consume=True, commit_on_consume=True
+        )
         resumen = ReportController.resumen(db, user)
         buf = BytesIO()
         c = canvas.Canvas(buf, pagesize=A4)

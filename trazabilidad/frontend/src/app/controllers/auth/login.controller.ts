@@ -1,7 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { AuthService } from '../services/auth.service';
 import { SubscriptionService } from '../services/subscription.service';
@@ -20,6 +20,7 @@ export class LoginController implements OnInit {
   private authService = inject(AuthService);
   private subscriptionService = inject(SubscriptionService);
   private router = inject(Router);
+  private activatedRoute = inject(ActivatedRoute);
   private http = inject(HttpClient);
 
   loginForm: FormGroup;
@@ -166,7 +167,8 @@ export class LoginController implements OnInit {
     this.authService.login(this.loginForm.value).subscribe({
       next: () => {
         this.isLoading = false;
-        this.router.navigate(['/dashboard']);
+        const returnUrl = this.activatedRoute.snapshot.queryParamMap.get('returnUrl');
+        this.router.navigateByUrl(returnUrl && returnUrl.startsWith('/') ? returnUrl : '/dashboard');
       },
       error: (err) => {
         this.isLoading = false;

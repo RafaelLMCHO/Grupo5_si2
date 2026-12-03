@@ -1,9 +1,12 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { QuotasService } from '../services/quotas.service';
+import { TenantService } from '../services/tenant.service';
+import { AuthService } from '../services/auth.service';
 import { CuotaDetalle } from '../../models/sprint4.model';
+import { formatBoliviaDate } from '../shared/date-format';
 
 @Component({
   selector: 'app-quotas-management',
@@ -14,25 +17,54 @@ import { CuotaDetalle } from '../../models/sprint4.model';
 })
 export class QuotasManagementController implements OnInit {
   private service = inject(QuotasService);
+  private tenantService = inject(TenantService);
+  private authService = inject(AuthService);
 
   cuotas = this.service.cuotasSignal;
   isLoading = this.service.loadingSignal;
+  tenants = this.tenantService.tenantsSignal;
   errorMessage = signal<string | null>(null);
   successMessage = signal<string | null>(null);
+  selectedTenantId = signal<number | undefined>(undefined);
+  isSuperAdmin = computed(() =>
+    (this.authService.currentUser()?.roles || []).includes('SuperAdministrador')
+  );
 
   concepto = 'reportesgenerados';
   cantidad = 1;
   readonly conceptos = ['reportesgenerados', 'unidadesregistradas', 'usuariosactivos'];
 
-  ngOnInit(): void { this.load(); }
+  ngOnInit(): void {
+    const user = this.authService.currentUser();
+    const activeId = user?.tenant?.idtenant ?? user?.tenant_id;
+    if (activeId) {
+      this.selectedTenantId.set(Number(activeId));
+    }
+    if (this.isSuperAdmin()) {
+      this.tenantService.getTenants('', 0, 100).subscribe();
+    }
+    this.load();
+  }
+
+  onTenantChange(tenantId: number | string): void {
+    const id = Number(tenantId);
+    this.selectedTenantId.set(id > 0 ? id : undefined);
+    this.load();
+  }
 
   load(): void {
-    this.service.getQuotas().subscribe({ error: e => this.fail(e) });
+    this.errorMessage.set(null);
+    this.service.getQuotas(this.isSuperAdmin() ? this.selectedTenantId() : undefined).subscribe({
+      error: e => this.fail(e)
+    });
   }
 
   consume(): void {
     this.service.consume({ concepto: this.concepto, cantidad: Number(this.cantidad) }).subscribe({
-      next: () => this.successMessage.set(`Cuota consumida: ${this.concepto} (CU-038)`),
+      next: () => {
+        this.errorMessage.set(null);
+        this.successMessage.set(`Cuota consumida: ${this.formatConcepto(this.concepto)} (CU-038)`);
+      },
       error: e => this.fail(e)
     });
   }
@@ -44,14 +76,39 @@ export class QuotasManagementController implements OnInit {
 
   formatConcepto(key: string): string {
     const map: Record<string, string> = {
-      reportesgenerados: 'Reportes Generados (Mes)',
-      unidadesregistradas: 'Unidades Físicas Registradas',
-      usuariosactivos: 'Usuarios Activos'
+      reportesgenerados: 'Reportes generados (este mes)',
+      unidadesregistradas: 'Unidades registradas (total)',
+      usuariosactivos: 'Usuarios activos (total)'
     };
     return map[key] || key;
   }
 
+  formatRegla(key: string): string {
+    const map: Record<string, string> = {
+      reportesgenerados: 'Conteo mensual del periodo en curso',
+      unidadesregistradas: 'Total acumulado de dispositivos del tenant',
+      usuariosactivos: 'Total de usuarios con cuenta activa'
+    };
+    return map[key] || '';
+  }
+
+  tenantLabel(idtenant: number): string {
+    const found = this.tenants().find(t => t.idtenant === idtenant);
+    if (found) return found.nombre;
+    const u = this.authService.currentUser();
+    if (u?.tenant?.idtenant === idtenant && u.tenant.nombre) return u.tenant.nombre;
+    return `Tenant #${idtenant}`;
+  }
+
+  formatFecha(iso: string | null | undefined): string {
+    return formatBoliviaDate(iso, true);
+  }
+
   private fail(e: any): void {
-    this.errorMessage.set(e?.status === 429 ? 'Límite de plan excedido (429)' : (e?.error?.detail ?? 'No se pudo cargar la cuota'));
+    this.errorMessage.set(
+      e?.status === 429
+        ? (e?.error?.detail ?? 'Límite de plan excedido (429)')
+        : (e?.error?.detail ?? 'No se pudo cargar la cuota')
+    );
   }
 }

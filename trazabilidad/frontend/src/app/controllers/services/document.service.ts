@@ -23,6 +23,7 @@ export class DocumentService {
   getDocuments(
     tipodocumento: string = '',
     idunidad?: number,
+    vigencia: string = '',
     skip: number = 0,
     limit: number = 50
   ): Observable<DocumentoListResponse> {
@@ -30,6 +31,7 @@ export class DocumentService {
     let params = new HttpParams().set('skip', skip.toString()).set('limit', limit.toString());
     if (tipodocumento) params = params.set('tipodocumento', tipodocumento);
     if (idunidad) params = params.set('idunidad', idunidad.toString());
+    if (vigencia) params = params.set('vigencia', vigencia);
 
     return this.http.get<DocumentoListResponse>(this.apiUrl, { params }).pipe(
       tap({

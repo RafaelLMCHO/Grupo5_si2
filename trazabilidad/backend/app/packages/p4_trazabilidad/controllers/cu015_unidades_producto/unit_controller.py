@@ -2,14 +2,16 @@ import uuid
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
-from sqlalchemy import select, func, or_
+from sqlalchemy import select, func, or_, case
 from sqlalchemy.exc import IntegrityError
 
 from app.db.session import get_db
 from app.models.cu015_unidades_producto.unit import UnidadProducto
 from app.models.cu006_productos_variantes.variant import VarianteProducto
+from app.models.cu006_productos_variantes.product import Producto
 from app.models.cu013_actores_cadena.actor import ActorCadena
 from app.models.cu014_ubicaciones.location import Ubicacion
+from app.models.cu021_eventos_transporte.transport_event import EventoUnidad
 from app.models.cu002_usuarios.user import User
 from app.controllers.cu004_autenticacion.auth_controller import get_current_user
 from app.controllers.shared import resolve_tenant_id, require_roles
@@ -47,16 +49,31 @@ class UnitController:
         estado: Optional[str] = None,
         idvariante: Optional[int] = None,
         skip: int = 0,
-        limit: int = 50
+        limit: int = 50,
+        con_eventos: Optional[bool] = None,
+        sort_by: Optional[str] = None,
+        idunidad: Optional[int] = None,
     ) -> UnitListResponse:
         tenant_id = resolve_tenant_id(db, user)
         query = select(UnidadProducto).where(UnidadProducto.idtenant == tenant_id)
+
+        if idunidad:
+            query = query.where(UnidadProducto.idunidad == idunidad)
 
         if estado and estado.strip():
             query = query.where(UnidadProducto.estado == estado.strip())
 
         if idvariante:
             query = query.where(UnidadProducto.idvariante == idvariante)
+
+        if con_eventos is True:
+            query = query.where(
+                UnidadProducto.idunidad.in_(select(EventoUnidad.idunidad).distinct())
+            )
+        elif con_eventos is False:
+            query = query.where(
+                ~UnidadProducto.idunidad.in_(select(EventoUnidad.idunidad).distinct())
+            )
 
         if search and search.strip():
             term = f"%{search.strip().lower()}%"
@@ -73,12 +90,51 @@ class UnitController:
         count_stmt = select(func.count()).select_from(query.subquery())
         total = db.execute(count_stmt).scalar_one()
 
-        query = query.order_by(UnidadProducto.idunidad.asc()).offset(skip).limit(limit)
+        if sort_by == "eventos":
+            ev_subq = (
+                select(
+                    EventoUnidad.idunidad.label("uid"),
+                    func.count(EventoUnidad.idevento).label("ev_count"),
+                )
+                .group_by(EventoUnidad.idunidad)
+                .subquery()
+            )
+            query = (
+                query.outerjoin(ev_subq, ev_subq.c.uid == UnidadProducto.idunidad)
+                .outerjoin(VarianteProducto, VarianteProducto.idvariante == UnidadProducto.idvariante)
+                .outerjoin(Producto, Producto.idproducto == VarianteProducto.idproducto)
+                .order_by(
+                    func.coalesce(ev_subq.c.ev_count, 0).desc(),
+                    case((func.lower(Producto.nombre).like("%iphone%"), 0), else_=1).asc(),
+                    case((UnidadProducto.estado == "vendido", 0), else_=1).asc(),
+                    UnidadProducto.idunidad.asc(),
+                )
+            )
+        else:
+            query = query.order_by(UnidadProducto.idunidad.asc())
+
+        query = query.offset(skip).limit(limit)
         items = db.execute(query).scalars().all()
+
+        event_counts = {}
+        if items:
+            unit_ids = [u.idunidad for u in items]
+            rows_cnt = db.execute(
+                select(EventoUnidad.idunidad, func.count(EventoUnidad.idevento))
+                .where(EventoUnidad.idunidad.in_(unit_ids))
+                .group_by(EventoUnidad.idunidad)
+            ).all()
+            event_counts = {uid: cnt for uid, cnt in rows_cnt}
+
+        responses = []
+        for item in items:
+            resp = UnitResponse.model_validate(item)
+            resp.total_eventos = int(event_counts.get(item.idunidad, 0))
+            responses.append(resp)
 
         return UnitListResponse(
             total=total,
-            items=[UnitResponse.model_validate(item) for item in items]
+            items=responses
         )
 
     @staticmethod
@@ -139,6 +195,10 @@ class UnitController:
         )
         if db.execute(stmt_s).scalar_one_or_none():
             raise HTTPException(status_code=400, detail=f"El número de serie '{data.numeroserie}' ya está registrado.")
+
+        # 6. Validar cuota de unidades del plan (CU-038)
+        from app.packages.p8_suscripciones.controllers.cu038_cuotas.quota_controller import QuotaController
+        QuotaController.enforce_quota(db, tenant_id, "unidadesregistradas", 1)
 
         unit = UnidadProducto(
             idtenant=tenant_id,
@@ -241,11 +301,17 @@ def get_units(
     idvariante: Optional[int] = Query(None),
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=100),
+    con_eventos: Optional[bool] = Query(None),
+    sort_by: Optional[str] = Query(None),
+    idunidad: Optional[int] = Query(None),
     db: Session = Depends(get_db),
     current_user: User = Depends(requires_consulta_unidad)
 ):
     """Listar unidades físicas registradas (Serial/IMEI) (CU-015)."""
-    return UnitController.list_units(db, current_user, search, estado, idvariante, skip, limit)
+    return UnitController.list_units(
+        db, current_user, search, estado, idvariante, skip, limit,
+        con_eventos=con_eventos, sort_by=sort_by, idunidad=idunidad,
+    )
 
 
 @router.post("/units", response_model=UnitResponse, status_code=status.HTTP_201_CREATED)

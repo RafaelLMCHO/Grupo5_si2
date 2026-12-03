@@ -376,27 +376,24 @@ class ReportAnalyticsService:
         )
 
     def _suscripcion(self) -> AnalyticsSuscripcion:
+        from app.packages.p8_suscripciones.controllers.cu037_suscripciones.subscription_controller import SubscriptionService
+        from app.packages.p8_suscripciones.controllers.cu038_cuotas.quota_controller import QuotaController
+
         tid = self.tenant_id
+        SubscriptionService.sincronizar_vencidas(self.db, idtenant=tid)
         fila = self.db.execute(
             select(Plan.nombre, Suscripcion.estado)
             .join(Plan, Plan.idplan == Suscripcion.idplan)
             .where(Suscripcion.idtenant == tid)
             .order_by(Suscripcion.idsuscripcion.desc())
         ).first()
-        uso = self.db.execute(
-            select(UsoPlan).where(
-                UsoPlan.idtenant == tid,
-                UsoPlan.periodo == self.ahora.strftime("%Y-%m"),
-            )
-        ).scalar_one_or_none()
+        consumo = QuotaController.get_real_usage_counts(
+            self.db, tid, self.ahora.strftime("%Y-%m")
+        )
         return AnalyticsSuscripcion(
             plan=fila[0] if fila else None,
             estado=_clave(fila[1]) if fila and fila[1] else None,
-            consumomes={
-                "reportesgenerados": uso.reportesgenerados,
-                "unidadesregistradas": uso.unidadesregistradas,
-                "usuariosactivos": uso.usuariosactivos,
-            } if uso else None,
+            consumomes=consumo,
         )
 
     def _ranking(self) -> Dict[str, List[AnalyticsRankingItem]]:

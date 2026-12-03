@@ -1,0 +1,71 @@
+<div style="position: relative; min-width: 240px; width: 100%;">
+  <div style="display: flex; align-items: center; position: relative;">
+    <input
+      type="text"
+      [ngModel]="searchText()"
+      (ngModelChange)="onInputChange($event)"
+      (focus)="onFocus()"
+      (blur)="onBlur()"
+      [placeholder]="selectedLabel() || placeholder"
+      style="width: 100%; background: #0f172a; color: #f8fafc; border: 1px solid #334155; border-radius: 8px; padding: 0.5rem 2rem 0.5rem 0.75rem; font-size: 0.88rem; outline: none; box-sizing: border-box;"
+    />
+    @if (allowClear && (selectedUnitId || searchText())) {
+      <button
+        type="button"
+        (mousedown)="$event.preventDefault(); clearSelection()"
+        title="Limpiar selección ({{ emptyLabel }})"
+        style="position: absolute; right: 0.4rem; background: transparent; border: none; color: #94a3b8; cursor: pointer; font-size: 0.85rem; padding: 0.2rem 0.35rem;"
+      >
+        ✕
+      </button>
+    }
+  </div>
+
+  @if (isOpen()) {
+    <div
+      style="position: absolute; top: calc(100% + 4px); left: 0; right: 0; background: #1e293b; border: 1px solid #334155; border-radius: 8px; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45); max-height: 260px; overflow-y: auto; z-index: 60;"
+    >
+      @if (allowClear) {
+        <div
+          (mousedown)="$event.preventDefault(); clearSelection()"
+          style="padding: 0.55rem 0.75rem; font-size: 0.82rem; color: #94a3b8; border-bottom: 1px solid #334155; cursor: pointer;"
+        >
+          -- {{ emptyLabel }} --
+        </div>
+      }
+
+      @if (isLoading()) {
+        <div style="padding: 0.75rem; font-size: 0.82rem; color: #94a3b8; text-align: center;">
+          Buscando unidades...
+        </div>
+      } @else {
+        @for (u of options(); track u.idunidad) {
+          <div
+            (mousedown)="$event.preventDefault(); selectUnit(u)"
+            [style.background]="selectedUnitId === u.idunidad ? 'rgba(2, 132, 199, 0.25)' : 'transparent'"
+            style="padding: 0.55rem 0.75rem; cursor: pointer; border-bottom: 1px solid rgba(51, 65, 85, 0.5); display: flex; flex-direction: column; gap: 0.15rem;"
+          >
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+              <strong style="color: #38bdf8; font-size: 0.84rem; font-family: monospace;">{{ u.numeroserie }}</strong>
+              <span style="font-size: 0.72rem; color: #94a3b8;">{{ u.estado || 'disponible' }}</span>
+            </div>
+            <div style="font-size: 0.75rem; color: #cbd5e1;">
+              @if (u.variante?.sku) { <span>{{ u.variante?.sku }}</span> }
+              @if (u.imei1) { <span> · IMEI: {{ u.imei1 }}</span> }
+            </div>
+          </div>
+        } @empty {
+          <div style="padding: 0.75rem; font-size: 0.82rem; color: #94a3b8; text-align: center;">
+            Sin unidades coincidentes.
+          </div>
+        }
+
+        @if (totalMatches() > options().length) {
+          <div style="padding: 0.45rem 0.75rem; font-size: 0.74rem; color: #64748b; background: #0f172a; text-align: center;">
+            Mostrando {{ options().length }} de {{ totalMatches() }} coincidencias. Escriba S/N o IMEI para refinar.
+          </div>
+        }
+      }
+    </div>
+  }
+</div>

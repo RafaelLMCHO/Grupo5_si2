@@ -1,6 +1,6 @@
 import { Injectable, signal, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, tap } from 'rxjs';
+import { Observable, tap, map } from 'rxjs';
 import { EnvioItem, EnvioTimelineResponse, EventoTrazabilidadItem, CreateTransportEventPayload, EnvioDetalle, EnvioCreate, EnvioUpdate, EnvioUnidadesResponse, EnvioUnidadActionResponse } from '../../models/transport.model';
 import { environment } from '../../../environments/environment';
 
@@ -12,24 +12,34 @@ export class TransportService {
   private apiUrl = `${environment.apiUrl}/shipments`;
 
   shipmentsSignal = signal<EnvioItem[]>([]);
+  totalSignal = signal<number>(0);
   loadingSignal = signal<boolean>(false);
 
   getShipments(estado: string = '', skip: number = 0, limit: number = 50): Observable<EnvioItem[]> {
     this.loadingSignal.set(true);
     let params = new HttpParams()
       .set('skip', skip.toString())
-      .set('limit', limit.toString());
+      .set('limit', limit.toString())
+      .set('paginated', 'true');
 
     if (estado) params = params.set('estado', estado);
 
-    return this.http.get<EnvioItem[]>(this.apiUrl, { params }).pipe(
+    return this.http.get<any>(this.apiUrl, { params, observe: 'response' }).pipe(
       tap({
         next: (res) => {
-          this.shipmentsSignal.set(res);
+          const body = res.body;
+          const items: EnvioItem[] = Array.isArray(body) ? body : (body?.items || []);
+          const totalHeader = res.headers.get('X-Total-Count');
+          const total = !Array.isArray(body) && typeof body?.total === 'number'
+            ? body.total
+            : (totalHeader ? parseInt(totalHeader, 10) : items.length);
+          this.shipmentsSignal.set(items);
+          this.totalSignal.set(total);
           this.loadingSignal.set(false);
         },
         error: () => this.loadingSignal.set(false)
-      })
+      }),
+      map(res => (Array.isArray(res.body) ? res.body : (res.body?.items || [])))
     );
   }
 

@@ -19,6 +19,7 @@ class DocumentoResponse(BaseModel):
     numeroserie: Optional[str] = None
     uuidpublico: Optional[str] = None
     vencido: Optional[bool] = None
+    estado_vigencia: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 

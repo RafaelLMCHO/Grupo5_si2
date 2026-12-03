@@ -1,6 +1,6 @@
-from typing import Optional, List
+from typing import Optional, List, Union
 from datetime import datetime
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 from sqlalchemy import select, func, cast, String
 
@@ -16,6 +16,7 @@ from app.controllers.cu004_autenticacion.auth_controller import get_current_user
 from app.controllers.shared import require_roles
 from app.views.cu019_envios_logisticos.shipment_views import (
     EnvioResponse,
+    EnvioListResponse,
     EnvioDetalleResponse,
     EnvioUnidadResponse,
     EnvioCreate,
@@ -145,8 +146,9 @@ class ShipmentController:
         current_user: User,
         estado: Optional[str] = None,
         skip: int = 0,
-        limit: int = 50
-    ) -> List[EnvioResponse]:
+        limit: int = 50,
+        include_total: bool = False
+    ):
         tenant_id = current_user.tenant.idtenant if current_user.tenant else 1
 
         query = select(Envio).where(Envio.idtenant == tenant_id)
@@ -156,16 +158,21 @@ class ShipmentController:
                 func.lower(cast(Envio.estado, String)) == estado.strip().lower()
             )
 
+        total = db.execute(select(func.count()).select_from(query.subquery())).scalar_one()
+
         query = query.order_by(Envio.idenvio.desc()).offset(skip).limit(limit)
         shipments = list(db.execute(query).scalars().all())
 
         nombres = ShipmentController._nombres_actores(db, shipments)
         conteos = ShipmentController._conteo_unidades(db, [s.idenvio for s in shipments])
 
-        return [
+        items = [
             ShipmentController._serializar(db, s, nombres, conteos.get(s.idenvio, 0))
             for s in shipments
         ]
+        if include_total:
+            return items, total
+        return items
 
     @staticmethod
     def get_shipment(db: Session, current_user: User, idenvio: int) -> EnvioDetalleResponse:
@@ -325,16 +332,24 @@ class ShipmentController:
 
 
 # Rutas FastAPI
-@router.get("", response_model=List[EnvioResponse])
+@router.get("", response_model=Union[EnvioListResponse, List[EnvioResponse]])
 def list_shipments_route(
+    response: Response,
     estado: Optional[str] = Query(None, description="Filtrar por estado del envío (preparacion, en_transito, entregado, retrasado, cancelado)"),
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=100),
+    paginated: bool = Query(False, description="Si es true, devuelve {total, items}"),
     db: Session = Depends(get_db),
     current_user: User = Depends(requires_shipment_read)
 ):
     """Listar envíos logísticos del tenant (CU-019)."""
-    return ShipmentController.list_shipments(db, current_user, estado, skip, limit)
+    items, total = ShipmentController.list_shipments(
+        db, current_user, estado, skip, limit, include_total=True
+    )
+    response.headers["X-Total-Count"] = str(total)
+    if paginated:
+        return EnvioListResponse(total=total, items=items)
+    return items
 
 
 @router.get("/{idenvio}", response_model=EnvioDetalleResponse)

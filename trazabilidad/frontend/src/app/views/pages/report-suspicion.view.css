@@ -55,7 +55,15 @@
   padding: 2.5rem 1rem;
   display: flex;
   justify-content: center;
+  flex-wrap: wrap;
+  gap: 1.5rem;
 }
+
+.management-panel { width: min(100%, 1040px); background: #111827; border: 1px solid #334155; border-radius: 16px; padding: 1.5rem; }
+.management-heading, .report-row { display: flex; justify-content: space-between; gap: 1rem; align-items: start; }
+.management-heading h2 { margin: 0; color: #f8fafc; }.management-heading p, .report-row p, .report-row span { color: #94a3b8; margin: .35rem 0; display: block; }
+.management-panel select { background: #0f172a; color: #f8fafc; border: 1px solid #475569; border-radius: 6px; padding: .5rem; }
+.report-list { margin-top: 1rem; }.report-row { border-top: 1px solid #334155; padding: 1rem 0; }.report-row > div:last-child { min-width: 145px; }.report-row .status-pill { margin-bottom: .5rem; text-align: center; }
 
 .card-container {
   width: 100%;

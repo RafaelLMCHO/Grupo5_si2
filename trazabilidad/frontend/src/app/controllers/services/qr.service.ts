@@ -19,7 +19,8 @@ export class QrService {
     this.loadingSignal.set(true);
     let params = new HttpParams()
       .set('skip', skip.toString())
-      .set('limit', limit.toString());
+      .set('limit', limit.toString())
+      .set('paginated', 'true');
 
     if (tieneQr !== undefined && tieneQr !== null) {
       params = params.set('tiene_qr', tieneQr.toString());
@@ -28,21 +29,22 @@ export class QrService {
       params = params.set('search', search);
     }
 
-    return this.http.get<UnitQrItem[]>(`${this.apiUrl}/units`, { params, observe: 'response' }).pipe(
+    return this.http.get<any>(`${this.apiUrl}/units`, { params, observe: 'response' }).pipe(
       tap({
         next: (res) => {
-          this.unitsSignal.set(res.body || []);
+          const body = res.body;
+          const items: UnitQrItem[] = Array.isArray(body) ? body : (body?.items || []);
           const totalHeader = res.headers.get('X-Total-Count');
-          if (totalHeader) {
-            this.totalSignal.set(parseInt(totalHeader, 10));
-          } else {
-            this.totalSignal.set(res.body?.length || 0);
-          }
+          const total = !Array.isArray(body) && typeof body?.total === 'number'
+            ? body.total
+            : (totalHeader ? parseInt(totalHeader, 10) : items.length);
+          this.unitsSignal.set(items);
+          this.totalSignal.set(total);
           this.loadingSignal.set(false);
         },
         error: () => this.loadingSignal.set(false)
       }),
-      map(res => res.body || [])
+      map(res => (Array.isArray(res.body) ? res.body : (res.body?.items || [])))
     );
   }
 

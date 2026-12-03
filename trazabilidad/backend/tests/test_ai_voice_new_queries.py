@@ -71,6 +71,9 @@ def test_api_reporte_garantias_calidad(client, auth_headers):
     assert data["category"] == "garantias"
     assert len(data["kpis"]) == 4
     assert any("Garantía" in h or "Devoluciones" in h for h in data["table_headers"])
+    assert 0 <= data["tasa_global"] <= 100
+    assert data["unidades_afectadas"] == data["total_devoluciones"]
+    assert "unidades /" in data["kpis"][0]["trend"]
     assert "voice_summary" in data
     assert "executive_summary" in data
 

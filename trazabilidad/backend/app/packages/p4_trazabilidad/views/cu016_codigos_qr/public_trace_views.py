@@ -19,6 +19,11 @@ class TraceEventoInfo(BaseModel):
     tipoevento: str
     descripcion: Optional[str] = None
     estadoverificacion: Optional[str] = None
+    payloadhash: Optional[str] = None
+    txhash: Optional[str] = None
+    blocknumber: Optional[int] = None
+    blockchain_network: Optional[str] = None
+    blockchain_estado: Optional[str] = None
     ubicacion: Optional[TraceUbicacionInfo] = None
     actor_origen: Optional[TraceActorInfo] = None
     actor_destino: Optional[TraceActorInfo] = None

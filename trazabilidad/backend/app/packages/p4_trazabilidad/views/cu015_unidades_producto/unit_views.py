@@ -43,6 +43,7 @@ class UnitResponse(BaseModel):
     estado: Optional[str] = "disponible"
     fechaingreso: datetime
     fechaventa: Optional[datetime] = None
+    total_eventos: int = 0
     variante: Optional[VariantResponse] = None
     custodio: Optional[ActorResponse] = None
     ubicacion: Optional[LocationResponse] = None

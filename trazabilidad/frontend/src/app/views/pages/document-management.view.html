@@ -27,12 +27,21 @@
             <option [value]="t.value">{{ t.label }}</option>
           }
         </select>
-        <select [ngModel]="selectedUnidad()" (ngModelChange)="selectedUnidad.set($event ? +$event : null); onFilter()">
-          <option [ngValue]="null">-- Todas las unidades --</option>
-          @for (u of units(); track u.idunidad) {
-            <option [value]="u.idunidad">{{ u.numeroserie }}</option>
-          }
+        <select [ngModel]="selectedVigencia()" (ngModelChange)="selectedVigencia.set($event); onFilter()">
+          <option value="">-- Toda vigencia --</option>
+          <option value="vigente">Vigente (+30 días)</option>
+          <option value="por_vencer">Por vencer (30 días)</option>
+          <option value="vencido">Vencido</option>
+          <option value="sin_vencimiento">Sin vencimiento</option>
         </select>
+        <div style="min-width: 260px;">
+          <app-unit-autocomplete
+            [selectedUnitId]="selectedUnidad()"
+            emptyLabel="Todas las unidades"
+            placeholder="Buscar unidad por S/N o IMEI..."
+            (unitSelected)="selectedUnidad.set($event); onFilter()">
+          </app-unit-autocomplete>
+        </div>
         <button class="btn-secondary" (click)="onFilter()">Filtrar</button>
       </div>
       <div class="total-count">Total: <strong>{{ total() }}</strong> documentos</div>
@@ -65,12 +74,12 @@
                 <td>{{ d.fechaemision }}</td>
                 <td>
                   @if (d.fechavencimiento) {
-                    <span [class.vencido]="d.vencido">{{ d.fechavencimiento }}</span>
+                    <span class="vigencia-badge" [class]="'vigencia-' + (d.estado_vigencia || (d.vencido ? 'vencido' : 'vigente'))">{{ d.fechavencimiento }} · {{ d.estado_vigencia === 'por_vencer' ? 'Por vencer' : d.vencido ? 'Vencido' : 'Vigente' }}</span>
                   } @else {
                     —
                   }
                 </td>
-                <td><span class="hash-text" title="{{ d.hasharchivo }}">{{ d.hasharchivo.substring(0, 12) }}...</span></td>
+                <td><span class="hash-text" [title]="d.hasharchivo">{{ d.hasharchivo.substring(0, 12) }}...</span><button class="btn-copy-hash" type="button" (click)="copyHash(d.hasharchivo)" [attr.aria-label]="'Copiar hash completo de ' + d.nombre">Copiar</button></td>
                 <td>
                   <button class="btn-sm-edit" (click)="openVerifyModal(d)">Verificar</button>
                   @if (canManageDocs()) {
@@ -132,14 +141,13 @@
         </div>
         <div class="modal-body">
           <div class="form-group">
-            <label>Filtrar y Seleccionar Unidad *</label>
-            <input type="text" placeholder="Buscar por número de serie o SKU..." [ngModel]="unitSearch()" (ngModelChange)="onUnitSearch($event)" style="margin-bottom: 0.5rem; width: 100%; background: #1e293b; color: #f8fafc; border: 1px solid #334155; padding: 0.4rem 0.6rem; border-radius: 6px; font-size: 0.85rem;" />
-            <select [ngModel]="selectedUnidad()" (ngModelChange)="selectedUnidad.set($event ? +$event : null)">
-              <option [ngValue]="null">-- Seleccione una unidad ({{ filteredUnits().length }} encontradas) --</option>
-              @for (u of filteredUnits(); track u.idunidad) {
-                <option [value]="u.idunidad">{{ u.numeroserie }} {{ u.variante?.sku ? '(' + u.variante?.sku + ')' : '' }}</option>
-              }
-            </select>
+            <label>Seleccionar Unidad *</label>
+            <app-unit-autocomplete
+              [selectedUnitId]="selectedUnidad()"
+              emptyLabel="Seleccione una unidad"
+              placeholder="Buscar unidad por S/N o IMEI..."
+              (unitSelected)="selectedUnidad.set($event)">
+            </app-unit-autocomplete>
           </div>
           <div class="form-row">
             <div class="form-group half">
@@ -201,6 +209,12 @@
             <label>Hash a comparar</label>
             <input type="text" [ngModel]="verifyInput()" (ngModelChange)="verifyInput.set($event)" placeholder="Pegue el hash SHA-256 del archivo" />
           </div>
+          <div class="form-group">
+            <label>O seleccione el archivo para calcular SHA-256 localmente</label>
+            <input type="file" (change)="hashSelectedFile($event)" />
+            @if (isHashingFile()) { <small>Calculando hash seguro…</small> }
+            @if (verifyFileName()) { <small>Archivo: {{ verifyFileName() }}. Hash cargado para verificar.</small> }
+          </div>
           @if (verifyResult(); as r) {
             <div [ngClass]="r.coincide ? 'verify-ok' : 'verify-fail'">
               <strong>{{ r.coincide ? '✓ Íntegro' : '✕ Alterado' }}</strong> — {{ r.mensaje }}
@@ -209,7 +223,7 @@
         </div>
         <div class="modal-footer">
           <button class="btn-secondary" (click)="closeVerifyModal()">Cerrar</button>
-          <button class="btn-primary" (click)="verifyDocument()">Verificar</button>
+          <button class="btn-primary" [disabled]="isHashingFile()" (click)="verifyDocument()">Verificar</button>
         </div>
       </div>
     </div>

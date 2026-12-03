@@ -15,15 +15,21 @@ export class BillingService {
   private billingUrl = `${environment.apiUrl}/billing`;
 
   facturasSignal = signal<Factura[]>([]);
+  facturasTotalSignal = signal<number>(0);
   notificacionesSignal = signal<NotificacionesFacturacionResponse | null>(null);
   loadingSignal = signal<boolean>(false);
 
-  getInvoices(estado = ''): Observable<FacturaListResponse> {
+  getInvoices(estado = '', skip = 0, limit = 100, idtenant?: number): Observable<FacturaListResponse> {
     this.loadingSignal.set(true);
-    let params = new HttpParams();
+    let params = new HttpParams().set('skip', String(skip)).set('limit', String(limit));
     if (estado) params = params.set('estado', estado);
+    if (idtenant) params = params.set('idtenant', String(idtenant));
     return this.http.get<FacturaListResponse>(this.invoicesUrl, { params }).pipe(
-      tap({ next: r => { this.facturasSignal.set(r.items); this.loadingSignal.set(false); },
+      tap({ next: r => {
+              this.facturasSignal.set(r.items);
+              this.facturasTotalSignal.set(r.total);
+              this.loadingSignal.set(false);
+            },
             error: () => this.loadingSignal.set(false) })
     );
   }
@@ -40,20 +46,26 @@ export class BillingService {
     return this.http.post<Factura>(`${this.invoicesUrl}/${id}/charges`, body);
   }
 
-  getBillingHistory(): Observable<HistorialFacturacionResponse> {
-    return this.http.get<HistorialFacturacionResponse>(`${this.billingUrl}/history`);
+  getBillingHistory(idtenant?: number): Observable<HistorialFacturacionResponse> {
+    let params = new HttpParams();
+    if (idtenant) params = params.set('idtenant', String(idtenant));
+    return this.http.get<HistorialFacturacionResponse>(`${this.billingUrl}/history`, { params });
   }
 
-  getNotifications(): Observable<NotificacionesFacturacionResponse> {
+  getNotifications(idtenant?: number): Observable<NotificacionesFacturacionResponse> {
     this.loadingSignal.set(true);
-    return this.http.get<NotificacionesFacturacionResponse>(`${this.billingUrl}/notifications`).pipe(
+    let params = new HttpParams();
+    if (idtenant) params = params.set('idtenant', String(idtenant));
+    return this.http.get<NotificacionesFacturacionResponse>(`${this.billingUrl}/notifications`, { params }).pipe(
       tap({ next: r => { this.notificacionesSignal.set(r); this.loadingSignal.set(false); },
             error: () => this.loadingSignal.set(false) })
     );
   }
 
-  processNotifications(body: ProcesarNotificacionesRequest): Observable<NotificacionesFacturacionResponse> {
-    return this.http.post<NotificacionesFacturacionResponse>(`${this.billingUrl}/notifications/process`, body).pipe(
+  processNotifications(body: ProcesarNotificacionesRequest, idtenant?: number): Observable<NotificacionesFacturacionResponse> {
+    let params = new HttpParams();
+    if (idtenant) params = params.set('idtenant', String(idtenant));
+    return this.http.post<NotificacionesFacturacionResponse>(`${this.billingUrl}/notifications/process`, body, { params }).pipe(
       tap(r => this.notificacionesSignal.set(r))
     );
   }

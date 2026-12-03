@@ -17,12 +17,14 @@
 
     <div class="filter-bar">
       <div class="filter-inputs">
-        <select [ngModel]="selectedUnidad()" (ngModelChange)="selectedUnidad.set($event ? +$event : null)">
-          <option [ngValue]="null">-- Seleccione una unidad --</option>
-          @for (u of units(); track u.idunidad) {
-            <option [value]="u.idunidad">{{ u.numeroserie }}</option>
-          }
-        </select>
+        <div style="min-width: 280px;">
+          <app-unit-autocomplete
+            [selectedUnitId]="selectedUnidad()"
+            emptyLabel="Ninguna unidad"
+            placeholder="Buscar unidad por S/N o IMEI..."
+            (unitSelected)="selectedUnidad.set($event)">
+          </app-unit-autocomplete>
+        </div>
         <button class="btn-primary" (click)="consultar()">Consultar</button>
       </div>
       <div class="public-lookup">

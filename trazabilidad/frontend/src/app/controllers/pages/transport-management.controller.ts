@@ -6,13 +6,14 @@ import { TransportService } from '../services/transport.service';
 import { LocationService } from '../services/location.service';
 import { ActorService } from '../services/actor.service';
 import { AuthService } from '../services/auth.service';
+import { PaginationBarController } from '../shared/pagination-bar.controller';
 import { EnvioItem, EnvioTimelineResponse, CreateTransportEventPayload, EnvioCreate, EnvioDetalle, EnvioUnidadesResponse, EnvioUnidadCandidateItem } from '../../models/transport.model';
 import { LocationItem, Actor } from '../../models/auth.models';
 
 @Component({
   selector: 'app-transport-management',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, PaginationBarController],
   templateUrl: '../../views/pages/transport-management.view.html',
   styleUrls: ['../../views/pages/transport-management.view.css']
 })
@@ -28,8 +29,12 @@ export class TransportManagementController implements OnInit {
   }
 
   shipments = this.transportService.shipmentsSignal;
+  total = this.transportService.totalSignal;
   isLoading = this.transportService.loadingSignal;
   locations = this.locationService.locationsSignal;
+
+  currentPage = signal<number>(1);
+  pageSize = signal<number>(20);
 
   selectedEstado = signal<string>('');
   selectedShipment = signal<EnvioItem | null>(null);
@@ -126,9 +131,26 @@ export class TransportManagementController implements OnInit {
 
   loadShipments(): void {
     this.errorMessage.set('');
-    this.transportService.getShipments(this.selectedEstado()).subscribe({
+    const skip = (this.currentPage() - 1) * this.pageSize();
+    this.transportService.getShipments(this.selectedEstado(), skip, this.pageSize()).subscribe({
       error: (err) => this.errorMessage.set(err.error?.detail || 'Error al cargar envíos.')
     });
+  }
+
+  onFilterChange(): void {
+    this.currentPage.set(1);
+    this.loadShipments();
+  }
+
+  onPageChange(page: number): void {
+    this.currentPage.set(page);
+    this.loadShipments();
+  }
+
+  onPageSizeChange(size: number): void {
+    this.pageSize.set(size);
+    this.currentPage.set(1);
+    this.loadShipments();
   }
 
   openTimeline(shipment: EnvioItem): void {
