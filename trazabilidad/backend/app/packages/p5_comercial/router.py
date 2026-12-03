@@ -10,6 +10,10 @@ from app.packages.p5_comercial.controllers.cu041_reparaciones.repair_controller 
     router as repair_router,
     unit_repairs_router,
 )
+from app.packages.p5_comercial.controllers.cu043_transferencias.transfer_controller import (
+    router as transfer_router,
+    unit_owners_router,
+)
 
 router = APIRouter()
 
@@ -23,3 +27,5 @@ router.include_router(return_unit_router)
 router.include_router(warranty_router)
 router.include_router(repair_router)
 router.include_router(unit_repairs_router)
+router.include_router(transfer_router)
+router.include_router(unit_owners_router)

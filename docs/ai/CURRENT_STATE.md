@@ -2,7 +2,7 @@
 
 > **Documento:** Snapshot Técnico y Contexto Operativo para Agentes de IA  
 > **Ubicación:** `docs/ai/CURRENT_STATE.md`  
-> **Última Actualización:** 2026-12-03 (Repechaje P08: pantalla web del scorecard CU-042; build OK, suite local 341 passed.)  
+> **Última Actualización:** 2026-12-03 (Repechaje P09: API de transferencia de propiedad CU-043; suite local 364 passed.)  
 > **Branch Principal:** `Rafael` (Repositorio `https://github.com/RafaelLMCHO/Grupo5_si2.git`)
 
 ---
@@ -62,7 +62,7 @@
   * Proveedor: `100 − 40·pct_parciales − 30·pct_compras_rechazadas − min(30, max(0, dias_prom_recepcion − 7)·3)`.
   * Transportista: `100 − 50·(1 − pct_a_tiempo) − min(30, retraso_prom_dias·5) − min(20, incidentes_por_envio·20)`.
   * Semáforo: `verde` ≥ 80, `amarillo` 60–79, `rojo` < 60, `sin_datos` sin base de cálculo.
-* CU-043: solo esquema por ahora.
+* **CU-043 backend (P5):** `/api/v1/transfers` (POST, POST /accept, GET /by-code/{codigo}, POST /{id}/reject, POST /{id}/cancel, GET, GET /{id}) y `/api/v1/units/{id}/owners`; evento `transferencia` en `/trace/{term}`; anclaje directo (ADR-018) y dueño actual perezoso (ADR-020).
 
 Tablas:
 

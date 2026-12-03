@@ -11,7 +11,8 @@
 
 - [x] **Repechaje P07 CU-042 backend:** API de scorecard de proveedores y transportistas (341 tests verdes).
 - [x] **Repechaje P08 CU-042 web:** pantalla `/scorecard` con semáforo, desglose y tendencia (build OK).
-- [ ] **Siguiente — Repechaje P09:** backend de transferencias de propiedad (CU-043).
+- [x] **Repechaje P09 CU-043 backend:** API de transferencias y historial de propietarios (364 tests verdes).
+- [ ] **Siguiente — Repechaje P10:** pantalla web de transferencias (CU-043).
 - [x] **Repechaje P06 CU-041 web:** pantalla web CU-041 (ruta /repairs) y etiqueta en la línea de tiempo (build OK).
 - [x] **Repechaje P05 CU-041 backend:** API CU-041, anclaje best-effort (ADR-018) y línea de tiempo (324 tests verdes).
 - [x] **Repechaje P04 CU-044 web:** pantalla web CU-044 y alerta en verificación pública (build OK).

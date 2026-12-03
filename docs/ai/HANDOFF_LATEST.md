@@ -8,6 +8,22 @@
 
 ---
 
+## 00. REPECHAJE — P09 CU-043 backend (transferencia de propiedad)
+
+### Qué se hizo
+- **API `/api/v1/transfers`** (`p5_comercial/controllers|views/cu043_transferencias/`, registrada en `p5_comercial/router.py`): `POST` inicia (código de 10 caracteres sin 0/O/1/I, vence en 72 h; 409 si la unidad no está `vendido`, ya hay una pendiente, devolución abierta, reparación abierta o reporte de robo/pérdida activo; 403 si no es el dueño actual y no es gestor), `POST /accept {codigo}` (atómico: cierra la fila del cedente, abre la del receptor, revalida los bloqueos, ancla en blockchain best-effort; 410 si venció), `POST /{id}/reject`, `POST /{id}/cancel`, `GET /transfers` paginado (`estado`, `q` por código/serie; el Consumidor ve solo las suyas), `GET /transfers/{id}` y `GET /api/v1/units/{id}/owners` (historial; el Auditor ve nombres enmascarados `J*** P***`, no existía un patrón previo). Se agregó además **`GET /transfers/by-code/{codigo}`** (vista previa para el receptor): sin él el receptor, que solo conoce el código, no podría conocer el `id` que exige `reject`.
+- **Archivos:** `transfer_controller.py`, `transfer_service.py` (código, vencimiento, bloqueos, notificación), `transfer_views.py`, `services/unit_ownership_service.py` (`propietario_actual` con inicialización perezosa), línea de tiempo en `cu016_codigos_qr/public_trace_controller.py` (evento aditivo `transferencia`, sin datos personales), `tests/test_cu043_transferencias.py` (23 tests). Sin tablas nuevas (ya creadas en P02).
+- **Identidad del consumidor (decisión):** igual que CU-028 y CU-041: el actor cliente del usuario es el actor de la empresa activa con el **mismo correo** (`_resolve_cliente`). No hay otro vínculo usuario↔actor en el repo. Por eso el receptor "de la misma empresa" se garantiza buscando el código solo dentro de su empresa activa (otra empresa → 404).
+- **Dueño actual:** fila abierta de `propietariounidad`; si falta se crea desde la venta al primer movimiento (`origen='venta'`). `GET owners` no escribe: muestra la fila deducida sin guardarla. Una unidad solo puede estar en una venta (`uq_ventaunidad_idunidad`), por eso no se contempla reventa tras devolución.
+- **Vencimiento:** `expirar_transferencias_vencidas` se llama al crear, listar y consultar por código; al aceptar/rechazar/cancelar una vencida se marca `vencida`, se guarda y se responde 410.
+- **Notificaciones:** al aceptar o rechazar se avisa al cedente (`PushGateway.notify_user`, best-effort). El flujo es solo por código, así que no se notifica al receptor antes.
+- **Permisos:** Consumidor (iniciar las suyas, aceptar, rechazar, cancelar las suyas, listar las suyas), GestorVentasPostventa/AdministradorEmpresa/SuperAdministrador (gestionar la empresa y ver códigos), Auditor (lectura sin códigos y con nombres enmascarados), GestorOperaciones solo `owners`.
+
+### Pruebas
+- Suite backend: **364 passed** (blacktest local). No se tocó Angular ni Flutter.
+
+---
+
 ## 00. REPECHAJE — P08 CU-042 web (scorecard)
 
 ### Qué se hizo

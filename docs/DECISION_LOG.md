@@ -339,3 +339,18 @@ Este documento registra cronológicamente las decisiones arquitectónicas fundam
   3. **Calidad de datos visible:** los registros con fechas inválidas se excluyen y se informan en `registros_excluidos`; sin base de cálculo el resultado es `sin_datos` (nunca 0 ni 100).
   4. **Incidentes de transporte por inferencia:** `eventotrazabilidad` no referencia al envío, así que se vinculan alertas de condiciones por `eventounidad → enviounidad` dentro de la ventana salida-entrega.
 * **Consecuencias:** Resultados siempre consistentes con los datos reales y cero riesgo de despliegue. Contrapartida: el costo crece con el volumen de compras/envíos del rango (acotado a 36 meses); si llegara a ser lento habría que materializar snapshots. La tendencia histórica refleja los datos actuales, no una "foto" del pasado.
+
+---
+
+### ADR-020: Identidad del consumidor por correo y aceptación de transferencias solo por código dentro de la empresa
+
+* **Estado:** Aceptado
+* **Fecha:** 2026-12-03
+* **Contexto:** CU-043 debe saber quién es el dueño/receptor que usa la app móvil. No existe un vínculo explícito usuario↔actor cliente; `Venta.idcliente` apunta a `actorcadena`, y CU-028 ya resuelve al consumidor como el actor de la empresa con el mismo correo.
+* **Decisión:**
+  1. **Se reutiliza esa regla** (`_resolve_cliente`): el actor del usuario es el de su empresa activa con el mismo correo. No se agregan columnas ni tablas.
+  2. **El código solo se busca dentro de la empresa activa del receptor**: un código de otra empresa responde 404 (no revela que existe). Así "mismo tenant" se cumple sin consultas adicionales.
+  3. **Aceptar es atómico y vuelve a validar** robo, reparación y devolución; la unidad se bloquea (`FOR UPDATE`) para que solo haya una transferencia pendiente y una fila de propietario abierta (índice único parcial).
+  4. Se agrega `GET /transfers/by-code/{codigo}` para que el receptor vea la unidad antes de aceptar o rechazar (necesita el `id` para `reject`).
+  5. El código se ve solo para el cedente y los gestores; el Auditor y terceros no lo reciben; el Auditor ve nombres enmascarados.
+* **Consecuencias:** Si dos actores de la misma empresa comparten correo, se usa el de menor `idactor` (igual que CU-028). Una unidad solo se vende una vez (`uq_ventaunidad_idunidad`), por lo que el historial no necesita reconciliar reventas.

@@ -26,6 +26,7 @@ from app.views.cu016_codigos_qr.public_trace_views import (
     TraceAlertaRobo,
 )
 from app.packages.p5_comercial.models.cu041_reparaciones.orden_servicio import OrdenServicio
+from app.packages.p5_comercial.models.cu043_transferencias.transferencia import TransferenciaPropiedad
 from app.packages.p4_trazabilidad.controllers.cu044_dispositivos_reportados.stolen_device_service import (
     buscar_reporte_activo,
 )
@@ -199,6 +200,23 @@ class PublicTraceController:
                 payloadhash=orden.payloadhash,
                 txhash=orden.txhash,
                 blockchain_estado="confirmado" if orden.txhash else None,
+            ))
+        # CU-043: las transferencias aceptadas aparecen como "Transferencia de propiedad" (sin datos personales)
+        for transf in db.execute(
+            select(TransferenciaPropiedad).where(
+                TransferenciaPropiedad.idunidad == unit.idunidad,
+                TransferenciaPropiedad.estado == "aceptada",
+                TransferenciaPropiedad.fecharespuesta.is_not(None),
+            )
+        ).scalars().all():
+            eventos.append(TraceEventoInfo(
+                fechahora=transf.fecharespuesta,
+                tipoevento="transferencia",
+                descripcion="Transferencia de propiedad",
+                estadoverificacion="verificado" if transf.txhash else "pendiente",
+                payloadhash=transf.payloadhash,
+                txhash=transf.txhash,
+                blockchain_estado="confirmado" if transf.txhash else None,
             ))
         eventos.sort(key=lambda ev: ev.fechahora)
 
