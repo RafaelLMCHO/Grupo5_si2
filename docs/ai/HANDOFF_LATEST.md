@@ -8,6 +8,14 @@
 
 ---
 
+## 00. REPECHAJE — P14 Suite total y reporte final
+
+- Verificación completa en `docs/ai/REPORTE_FINAL_REPECHAJE.md`: base limpia (`alembic upgrade head` + `seed.py` + suite) **379 passed**; suite sobre `blacktest` 379 passed; migración con downgrade/upgrade OK; OpenAPI sin rutas ni campos eliminados (22 rutas nuevas, campos aditivos); `ng build` OK; `flutter analyze` sin problemas.
+- Hallazgo preexistente: `verify_regression_prompt13.py` depende de ids de la nube (empresa 7166); no es ejecutable en una base local y no se corrió contra la nube.
+- Pendiente: datos de demo, migración y despliegue en la nube, pruebas manuales de interfaz (T073, T075, T077, T079) e integración de `repechaje-cus` en `Rafael`/`main`.
+
+---
+
 ## 00. REPECHAJE — P13 Documento de actualización del documento oficial (ingeniería inversa)
 
 ### Qué se hizo
