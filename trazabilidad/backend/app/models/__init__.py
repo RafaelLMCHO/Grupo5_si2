@@ -47,6 +47,13 @@ from app.packages.p5_comercial.models.cu029_devoluciones.devolucion import (
 )
 from app.packages.p5_comercial.models.cu030_asignacion_devolucion.devolucion_unidad import DevolucionUnidad
 from app.packages.p5_comercial.models.cu031_garantias.garantia import GarantiaUnidad
+from app.packages.p5_comercial.models.cu041_reparaciones.orden_servicio import (
+    OrdenServicio, OrdenServicioRepuesto,
+)
+from app.packages.p5_comercial.models.cu043_transferencias.transferencia import (
+    TransferenciaPropiedad, PropietarioUnidad,
+)
+from app.packages.p4_trazabilidad.models.cu044_dispositivos_reportados.reporte_robo import ReporteRobo
 from app.packages.p8_suscripciones.models.cu036_planes.subscription_models import Plan, Suscripcion
 from app.packages.p8_suscripciones.models.cu038_cuotas.uso_plan import UsoPlan
 from app.packages.p8_suscripciones.models.cu039_facturacion.factura import (
@@ -104,6 +111,11 @@ __all__ = [
     "ESTADO_DEVOLUCION_ENUM",
     "DevolucionUnidad",
     "GarantiaUnidad",
+    "OrdenServicio",
+    "OrdenServicioRepuesto",
+    "TransferenciaPropiedad",
+    "PropietarioUnidad",
+    "ReporteRobo",
     "Plan",
     "Suscripcion",
     "UsoPlan",

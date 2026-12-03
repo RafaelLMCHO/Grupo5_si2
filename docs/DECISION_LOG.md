@@ -297,3 +297,17 @@ Este documento registra cronológicamente las decisiones arquitectónicas fundam
 * **Consecuencias:**
   * *Positivas:* Cumplimiento estricto del modelo Zero-Trust y segregación absoluta entre Plano de Control SaaS y Plano de Datos privado de las empresas importadoras.
   * *Validación Automatizada:* La suite completa del backend alcanza **245 pruebas 100% en verde (0 fallos, 0 errores)**, incluyendo los 11 tests de seguridad dedicados de `tests/test_prompt9_security_verification.py`.
+
+---
+
+### ADR-017: Tablas del repechaje (CU-041 a CU-044) con estados String + CHECK y dueño actual por fila abierta
+
+* **Estado:** Aceptado
+* **Fecha:** 2026-12-03
+* **Contexto:** Los cuatro CU nuevos (reparaciones, scorecard, transferencias y robos/pérdidas) necesitan cinco tablas: `ordenservicio`, `ordenserviciorepuesto`, `transferenciapropiedad`, `propietariounidad` y `reporterobo`. Modificar o crear enums de PostgreSQL en una base ya desplegada (Supabase/Railway) es riesgoso e irreversible sin migraciones delicadas.
+* **Decisión:**
+  1. **Estados como `String` + `CheckConstraint`** (`ck_ordenservicio_estado`, `ck_transferenciapropiedad_estado`, `ck_reporterobo_tipo/estado`, `ck_propietariounidad_origen`). No se crean ni se alteran enums de PostgreSQL; agregar un estado nuevo es solo cambiar un CHECK.
+  2. **Dueño actual de una unidad = fila abierta de `propietariounidad`** (`hasta IS NULL`), garantizada única por un índice único parcial (`uq_propietariounidad_abierto`). Las unidades vendidas antes de este CU no tienen fila: el dueño se deduce de la última venta (`ventaunidad → venta.idcliente`) y la fila se crea en el primer movimiento (**inicialización perezosa**), sin migrar datos históricos.
+  3. **El bloqueo por robo/pérdida se calcula** consultando `reporterobo` (estado `activo`); el estado de `unidadproducto` no cambia.
+  4. Migración única `e2f3a4b5c6d7`, idempotente (`has_table`), encadenada a `d1e2f3a4b5c6`; `downgrade` borra en orden inverso de FKs.
+* **Consecuencias:** Migración segura en producción y reversible; la regla "un solo dueño abierto" la impone la base de datos, no solo el código. Pruebas en `tests/test_migracion_repechaje.py`.

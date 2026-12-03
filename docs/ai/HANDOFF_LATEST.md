@@ -8,6 +8,22 @@
 
 ---
 
+## 00. REPECHAJE — P02 tablas nuevas
+
+### Qué se hizo
+- **Modelos** (registrados en `app/models/__init__.py`): `OrdenServicio`/`OrdenServicioRepuesto` (`p5_comercial/models/cu041_reparaciones/orden_servicio.py`), `TransferenciaPropiedad`/`PropietarioUnidad` (`p5_comercial/models/cu043_transferencias/transferencia.py`), `ReporteRobo` (`p4_trazabilidad/models/cu044_dispositivos_reportados/reporte_robo.py`). Estados `String` + `CheckConstraint`; índice único parcial `uq_propietariounidad_abierto`; índices en `reporterobo(imei)`, `(numeroserie)` y `(idunidad, estado)`.
+- **Migración `e2f3a4b5c6d7`** (idempotente, un solo head). Verificada en BD vacía temporal (`blacktest_vacia`, ya eliminada): upgrade → downgrade → upgrade limpios y comparación columnas/CHECK/índices contra los modelos sin diferencias.
+- **Test** `tests/test_migracion_repechaje.py` (7): existencia de tablas, CHECK de estados inválidos, repuesto con cantidad 0, reporte sin identificador, un solo propietario abierto por unidad.
+- **ADR-017** en `docs/DECISION_LOG.md`; tablas en `CURRENT_STATE.md` §2.1.
+
+### Pruebas
+`python -m pytest tests -q` → **295 passed, 0 failed** (blacktest local).
+
+### Nota para P03+
+`require_roles` aplica ADR-016 (el SuperAdministrador no entra al plano de datos salvo que el CU similar lo permita): copiar el criterio de garantías/devoluciones al definir roles.
+
+---
+
 ## 00. REPECHAJE — P01 correcciones previas
 
 **Rama:** `repechaje-cus` (desde `Rafael`). Base local de pruebas: `blacktest` (PostgreSQL local, creada con `alembic upgrade head` + `python seed.py`; la base `BLACK` de Beimar no se tocó).

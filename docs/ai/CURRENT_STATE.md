@@ -2,7 +2,7 @@
 
 > **Documento:** Snapshot Técnico y Contexto Operativo para Agentes de IA  
 > **Ubicación:** `docs/ai/CURRENT_STATE.md`  
-> **Última Actualización:** 2026-12-03 (Repechaje P01: migración de reportes de sospecha, seed Prompt 8 refactorizado, esquema IA aditivo, selector de empresas solo SuperAdmin; suite local 288 passed.)  
+> **Última Actualización:** 2026-12-03 (Repechaje P02: 5 tablas nuevas CU-041/043/044 con migración e2f3a4b5c6d7; suite local 295 passed.)  
 > **Branch Principal:** `Rafael` (Repositorio `https://github.com/RafaelLMCHO/Grupo5_si2.git`)
 
 ---
@@ -48,6 +48,18 @@
 | **CU-038** | Cuotas del plan | P8 | `/quotas`, `/quotas/consume` | Implementado / Probado |
 | **CU-039** | Facturación y cobros (Checkout Stripe + activación de suscripción) | P8 | `/invoices`, `/invoices/{id}/checkout`, `/billing/history` | Implementado / Probado |
 | **CU-040** | Notificaciones de facturación | P8 | `/billing/notifications`, `/billing/notifications/process` | Implementado / Probado (Web + Móvil) |
+
+---
+
+## 2.1 Tablas del repechaje (CU-041 a CU-044) — solo esquema, sin endpoints todavía
+
+| Tabla | Modelo | Ubicación | CU |
+| :--- | :--- | :--- | :---: |
+| `ordenservicio`, `ordenserviciorepuesto` | `OrdenServicio`, `OrdenServicioRepuesto` | `p5_comercial/models/cu041_reparaciones/` | CU-041 |
+| `transferenciapropiedad`, `propietariounidad` | `TransferenciaPropiedad`, `PropietarioUnidad` | `p5_comercial/models/cu043_transferencias/` | CU-043 |
+| `reporterobo` | `ReporteRobo` | `p4_trazabilidad/models/cu044_dispositivos_reportados/` | CU-044 |
+
+Migración `e2f3a4b5c6d7` (head). Estados como `String` + CHECK (ADR-017). Suite local (`blacktest`): **295 passed**.
 
 ---
 
