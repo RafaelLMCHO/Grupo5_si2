@@ -15,7 +15,8 @@
 - [x] **Repechaje P10 CU-043 web:** pantalla `/transfers` e historial de propietarios (build OK).
 - [x] **Repechaje P11 móvil:** reparaciones y transferencias del consumidor (flutter analyze limpio, 365 tests verdes).
 - [x] **Repechaje P12 integración:** tests entre CU, matriz RBAC y documentación viva (379 tests verdes).
-- [ ] **Siguiente — Repechaje P13:** documento de ingeniería inversa (usa `referencia/`) y **P14** suite completa e informe final.
+- [x] **Repechaje P13 documento de actualización:** `docs/informes/repechaje/` (2 archivos); pruebas de interfaz en «Pendiente».
+- [ ] **Siguiente — Repechaje P14:** suite completa e informe final.
 - [ ] **Pendiente declarado:** carga de datos de demo para CU-041…044 y migración/despliegue en Supabase/Railway (aún no hecho).
 - [x] **Repechaje P06 CU-041 web:** pantalla web CU-041 (ruta /repairs) y etiqueta en la línea de tiempo (build OK).
 - [x] **Repechaje P05 CU-041 backend:** API CU-041, anclaje best-effort (ADR-018) y línea de tiempo (324 tests verdes).

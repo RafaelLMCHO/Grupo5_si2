@@ -8,6 +8,23 @@
 
 ---
 
+## 00. REPECHAJE — P13 Documento de actualización del documento oficial (ingeniería inversa)
+
+### Qué se hizo
+- **`docs/informes/repechaje/Actualizacion_Documento_Oficial_CU041_a_CU044.md`:** texto para pegar en el documento oficial, con los mismos títulos de sección: 3.5 Funciones, 3.6 Product Backlog (Sprint 5, T072–T079), 3.7 RF-37 a RF-44, 3.8 RNF-24 a RNF-29, 3.9 y 3.10, historias de usuario (Beimar: CU-041 y CU-042; Rafael: CU-043 y CU-044), Sprint Backlog, 5.2.1.2 diseño de datos (diccionarios, relaciones y DDL), 5.2.1.3 lógica de negocio (reglas, comunicación y clases), 5.2.2.1 componentes, 5.2.3.1 plan de pruebas (8 pruebas de tarea) y 5.2.3.2 reporte.
+- **`docs/informes/repechaje/Diagramas_CU041_a_CU044.md`:** PlantUML de secuencia (flujo principal y de excepción) y de estado por CU, comunicación y clases en texto, y diagrama de datos de las 5 tablas. Sin imágenes ni .drawio.
+- No se modificó código ni `documento_oficial_texto.txt`.
+
+### Verificación cruzada
+- Todos los archivos citados existen; todos los endpoints citados existen en los routers; los estados citados salen de los CheckConstraint de los modelos; los 6 archivos de test citados existen.
+- Suite backend (blacktest): **379 passed**. Pruebas de API marcadas «Satisfactorio» con la cantidad real: 041=15, 042=17, 043=24 + 14 de integración, 044=14 + 7 de migración.
+
+### Pendiente declarado
+- Las 4 pruebas de interfaz (T073, T075, T077, T079) están en **«Pendiente»**: Beimar debe ejecutarlas con `ng serve` y la app móvil y actualizar el estado.
+- Horas de las tareas T072–T079 (estimadas 23 h Beimar / 22 h Rafael) y fechas del Sprint 5: **a confirmar por el equipo**. El apellido de Rafael se tomó del documento oficial (Montaño Roca Rafael).
+
+---
+
 ## 00. REPECHAJE — P12 Integración y documentación viva (CU-041 a CU-044)
 
 ### Qué se hizo
