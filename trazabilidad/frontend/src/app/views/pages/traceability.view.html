@@ -46,6 +46,15 @@
     }
 
     @if (trace(); as t) {
+      @if (t.alerta_robo?.activo) {
+        <div class="alerta-robo" role="alert">
+          <span class="alerta-robo-icon">🚨</span>
+          <div>
+            <strong>Dispositivo reportado como {{ t.alerta_robo?.tipo === 'robo' ? 'robado' : 'perdido' }}</strong>
+            <p>Este equipo fue reportado el {{ fechaAlerta(t.alerta_robo?.fecha) }}. No lo compre ni lo reciba: puede ser de origen ilícito.</p>
+          </div>
+        </div>
+      }
       <div class="trace-card">
         <div class="trace-head">
           <div>

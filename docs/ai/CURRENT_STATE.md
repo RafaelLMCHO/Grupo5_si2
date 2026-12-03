@@ -2,7 +2,7 @@
 
 > **Documento:** Snapshot Técnico y Contexto Operativo para Agentes de IA  
 > **Ubicación:** `docs/ai/CURRENT_STATE.md`  
-> **Última Actualización:** 2026-12-03 (Repechaje P03: API CU-044 robados/perdidos + bloqueo de venta + alerta pública; suite local 309 passed.)  
+> **Última Actualización:** 2026-12-03 (Repechaje P04: pantalla web CU-044 y franja de alerta en verificación pública; build OK, suite local 309 passed.)  
 > **Branch Principal:** `Rafael` (Repositorio `https://github.com/RafaelLMCHO/Grupo5_si2.git`)
 
 ---
@@ -53,7 +53,8 @@
 
 ## 2.1 Repechaje (CU-041 a CU-044)
 
-* **CU-044 (backend listo, P4):** `/api/v1/stolen-devices` (POST, GET, GET /check, GET /{id}, PATCH /{id}/resolve); bloqueo de venta vía `UnitAvailabilityService.assert_not_reported`; campo aditivo `alerta_robo` en `/trace/{term}`.
+* **CU-044 (backend + web listos):** pantalla `/stolen-devices` y franja `alerta_robo` en `/trace/:uuid` y `/traceability`.
+* **CU-044 backend (P4):** `/api/v1/stolen-devices` (POST, GET, GET /check, GET /{id}, PATCH /{id}/resolve); bloqueo de venta vía `UnitAvailabilityService.assert_not_reported`; campo aditivo `alerta_robo` en `/trace/{term}`.
 * CU-041, CU-042, CU-043: solo esquema por ahora.
 
 Tablas:

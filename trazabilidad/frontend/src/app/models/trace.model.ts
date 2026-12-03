@@ -38,6 +38,13 @@ export interface TraceVarianteInfo {
   capacidad?: string | null;
 }
 
+/** CU-044: aviso público si el equipo está reportado como robado o perdido. */
+export interface TraceAlertaRobo {
+  activo: boolean;
+  tipo: 'robo' | 'perdida';
+  fecha: string;
+}
+
 export interface PublicTraceResponse {
   uuidpublico: string;
   numeroserie: string;
@@ -50,4 +57,5 @@ export interface PublicTraceResponse {
   ubicacion_actual?: TraceUbicacionInfo | null;
   qr_fechageneracion?: string | null;
   eventos: TraceEventoInfo[];
+  alerta_robo?: TraceAlertaRobo | null;
 }

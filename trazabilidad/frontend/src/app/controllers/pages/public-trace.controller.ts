@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TraceService } from '../services/trace.service';
 import { CertificateService } from '../services/certificate.service';
+import { formatDateOnly } from '../shared/date-format';
 import { PublicTraceResponse } from '../../models/trace.model';
 import { UnitCertificateResponse } from '../../models/certificate.model';
 
@@ -18,6 +19,7 @@ export class PublicTraceController implements OnInit {
   private certificateService = inject(CertificateService);
   private route = inject(ActivatedRoute);
 
+  readonly fechaAlerta = formatDateOnly;
   trace = signal<PublicTraceResponse | null>(null);
   certificate = signal<UnitCertificateResponse | null>(null);
   isLoading = signal<boolean>(true);

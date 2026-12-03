@@ -8,6 +8,22 @@
 
 ---
 
+## 00. REPECHAJE — P04 CU-044 web
+
+### Qué se hizo (CU-044 web)
+- **Archivos nuevos:** `models/stolen-device.model.ts`, `controllers/services/stolen-device.service.ts`, `controllers/pages/stolen-device-management.controller.ts`, `views/pages/stolen-device-management.view.html|css`.
+- **Pantalla `/stolen-devices`** (guard: SuperAdministrador, AdministradorEmpresa, GestorOperaciones, GestorVentasPostventa, Auditor): listado paginado con `<app-pagination-bar>`, filtros estado/tipo/búsqueda, badges (activo rojo, recuperado verde, descartado gris), modal "Nuevo reporte" (unidad con `<app-unit-autocomplete>` o IMEI/serie manual, fecha máx. hoy), modal "Resolver", acciones de escritura ocultas para Auditor, estados cargando/error/vacío (sin "Total" si hubo error), tabla en tarjetas ≤640 px.
+- **Menú:** botón "Robados/Perdidos (CU-044)" en el dashboard (`canAccess('stolen-devices')`: AdminEmpresa, Operaciones, Ventas, Auditor; el SuperAdmin no ve módulos del plano de datos, igual que el resto).
+- **Fechas:** `date-format.ts` ahora tiene `formatDateOnly` (yyyy-MM-dd sin desfase de zona) y `todayBoliviaIso`.
+- **Alerta pública:** `trace.model.ts` (`alerta_robo`) y franja roja en `public-trace.view.html` y `traceability.view.html`.
+
+### Pruebas
+- `npx ng build` OK (solo warnings de presupuesto de CSS que ya existían en otras pantallas).
+- Suite backend: **309 passed**.
+- **Prueba manual (API real, backend local sobre `blacktest`, `admin@istore.com`, empresa 1):** traza pública sin alerta → crear reporte (201) → duplicado (409) → listado filtrado (1) → traza pública con `alerta_robo {activo, robo, 2026-12-01}` → resolver (200) → traza sin alerta. **No se probó la pantalla en un navegador** (en este entorno no hay navegador automatizable): queda pendiente una revisión visual por Beimar con `ng serve`.
+
+---
+
 ## 00. REPECHAJE — P03 CU-044 backend
 
 ### Qué se hizo (CU-044 backend, paquete P4)

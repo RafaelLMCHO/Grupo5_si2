@@ -5,6 +5,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TraceService } from '../services/trace.service';
 import { CertificateService } from '../services/certificate.service';
 import { UnitService } from '../services/unit.service';
+import { formatDateOnly } from '../shared/date-format';
 import { PublicTraceResponse } from '../../models/trace.model';
 import { UnitCertificateResponse } from '../../models/certificate.model';
 
@@ -24,6 +25,7 @@ export class TraceabilityController implements OnInit {
   units = this.unitService.unitsSignal;
 
   uuidInput = signal<string>('');
+  readonly fechaAlerta = formatDateOnly;
   trace = signal<PublicTraceResponse | null>(null);
   certificate = signal<UnitCertificateResponse | null>(null);
   isLoading = signal<boolean>(false);

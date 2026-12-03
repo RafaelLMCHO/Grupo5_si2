@@ -250,3 +250,18 @@
   color: #ffffff;
   border-color: #ef4444;
 }
+
+.alerta-robo {
+  display: flex;
+  gap: 0.85rem;
+  align-items: flex-start;
+  background: linear-gradient(135deg, #7f1d1d 0%, #991b1b 100%);
+  border: 2px solid #ef4444;
+  color: #fff;
+  padding: 1rem 1.25rem;
+  border-radius: 12px;
+  margin-bottom: 1.25rem;
+}
+.alerta-robo-icon { font-size: 1.75rem; line-height: 1; }
+.alerta-robo strong { display: block; font-size: 1.05rem; }
+.alerta-robo p { margin: 0.25rem 0 0; color: #fecaca; font-size: 0.9rem; }
