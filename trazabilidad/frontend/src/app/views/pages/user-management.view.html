@@ -50,20 +50,22 @@
           (ngModelChange)="searchQuery.set($event); onSearchChange()" 
         />
       </div>
-      <div class="search-box" style="max-width: 260px;">
-        <select 
-          [ngModel]="selectedTenantFilter()" 
-          (ngModelChange)="selectedTenantFilter.set($event ? +$event : null); onSearchChange()"
-          style="width: 100%; background: transparent; color: #f8fafc; border: none; font-size: 0.9rem; padding: 0.4rem; cursor: pointer;">
-          <option [value]="null" style="background: #1e293b; color: #f8fafc;">🏢 Empresa Activa Actual</option>
-          <option [value]="-1" style="background: #1e293b; color: #f8fafc;">🌐 Todas las Empresas (SuperAdmin)</option>
-          @for (t of tenants(); track t.idtenant) {
-            <option [value]="t.idtenant" style="background: #1e293b; color: #f8fafc;">
-              🏢 {{ t.nombre }}
-            </option>
-          }
-        </select>
-      </div>
+      @if (isSuperAdmin()) {
+        <div class="search-box" style="max-width: 260px;">
+          <select 
+            [ngModel]="selectedTenantFilter()" 
+            (ngModelChange)="selectedTenantFilter.set($event ? +$event : null); onSearchChange()"
+            style="width: 100%; background: transparent; color: #f8fafc; border: none; font-size: 0.9rem; padding: 0.4rem; cursor: pointer;">
+            <option [value]="null" style="background: #1e293b; color: #f8fafc;">🏢 Empresa Activa Actual</option>
+            <option [value]="-1" style="background: #1e293b; color: #f8fafc;">🌐 Todas las Empresas (SuperAdmin)</option>
+            @for (t of tenants(); track t.idtenant) {
+              <option [value]="t.idtenant" style="background: #1e293b; color: #f8fafc;">
+                🏢 {{ t.nombre }}
+              </option>
+            }
+          </select>
+        </div>
+      }
       <div class="total-count">
         Total usuarios: <strong>{{ totalUsers() }}</strong>
       </div>

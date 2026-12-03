@@ -2,7 +2,7 @@
 
 > **Documento:** Snapshot Técnico y Contexto Operativo para Agentes de IA  
 > **Ubicación:** `docs/ai/CURRENT_STATE.md`  
-> **Última Actualización:** 2026-12-02 (Prompts 4 al 11 completados: trazabilidad/blockchain, paginación, cuotas, coherencia de seeds, documentos CU-032, denuncias CU-023 y tasa IA de devoluciones basada en unidades afectadas distintas. Pendiente reejecutar pruebas contra la BD de pruebas.)  
+> **Última Actualización:** 2026-12-03 (Repechaje P01: migración de reportes de sospecha, seed Prompt 8 refactorizado, esquema IA aditivo, selector de empresas solo SuperAdmin; suite local 288 passed.)  
 > **Branch Principal:** `Rafael` (Repositorio `https://github.com/RafaelLMCHO/Grupo5_si2.git`)
 
 ---

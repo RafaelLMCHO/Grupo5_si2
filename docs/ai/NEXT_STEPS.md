@@ -9,6 +9,7 @@
 
 ## 0. Cola Inmediata de Correcciones Post-Pruebas Web (2026-12-02)
 
+- [x] **Repechaje P01 correcciones previas:** migración de reportes de sospecha, seed refactorizado, esquema IA, selector de empresas (288 tests verdes).
 - [x] **Prioridad 0 (Prompts 1, 2, 3):** Aislamiento Bitácora/Notificaciones, Usuarios/Roles y matriz RBAC (`d7d0ccb`).
 - [x] **Prompt 4:** Trazabilidad (cadenas Apple completas con blockchain confirmado, chips sugeridos con eventos, búsqueda por Serie/IMEI/UUID, Ver Certificado Público).
 - [x] **Prompt 5:** Paginación real (`{ items, total }` / `X-Total-Count`) en Documentos, Unidades, QR, Compras, Recepciones, Envíos y Alertas + selectores de unidad con autocompletado remoto (`<app-unit-autocomplete>`).

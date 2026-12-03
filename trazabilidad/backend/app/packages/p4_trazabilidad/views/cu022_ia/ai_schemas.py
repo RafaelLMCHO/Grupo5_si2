@@ -36,6 +36,10 @@ class VoiceReportResponse(BaseModel):
     filters_applied: Dict[str, Any] = {}
     suggested_followups: List[str] = []
     product_detail: Optional[Dict[str, Any]] = None
+    # Campos aditivos del reporte de garantias/calidad (solo se llenan en esa categoria)
+    tasa_global: Optional[float] = None
+    unidades_afectadas: Optional[int] = None
+    total_devoluciones: Optional[int] = None
     generated_at: str
     pdf_download_url: str
     excel_download_url: str

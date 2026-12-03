@@ -8,6 +8,22 @@
 
 ---
 
+## 00. REPECHAJE — P01 correcciones previas
+
+**Rama:** `repechaje-cus` (desde `Rafael`). Base local de pruebas: `blacktest` (PostgreSQL local, creada con `alembic upgrade head` + `python seed.py`; la base `BLACK` de Beimar no se tocó).
+
+### Qué se hizo
+1. **Migración `d1e2f3a4b5c6`** (`alembic/versions/d1e2f3a4b5c6_crear_reportes_de_sospecha.py`): crea `reportesospecha`, `reportesospechaevidencia` y sus 3 enums (`tipo_anomalia_enum`, `estado_reporte_enum`, `gravedad_reporte_enum`) solo si no existen (`has_table` / `checkfirst`). Un solo head. Verificado en BD vacía: ninguna tabla de `Base.metadata` quedó sin crear; upgrade/downgrade/upgrade OK.
+2. **`seed_cleanup_prompt8.py`:** el test `test_prompt8_seed_coherence.py` importaba 8 funciones que no existían (no solo `_asegurar_anclajes`). Se extrajo `run_cleanup` en funciones por paso: `_limpiar_categorias`, `_limpiar_certificaciones`, `_limpiar_productos_test` (sin movimientos se borra; con movimientos se archiva), `_sincronizar_recepciones`, `_asegurar_recepcion_parcial`, `_asegurar_compras_pendientes` (prefijo `OC-PEND-CLEAN`), `_sincronizar_ventas_y_pagos`, `_asegurar_anclajes`. `run_cleanup` las orquesta; el test no se tocó.
+3. **IA:** `VoiceReportResponse` declara `tasa_global`, `unidades_afectadas`, `total_devoluciones` (opcionales); `process_voice_query` los propaga. Los modelos TS/Dart ignoran campos extra.
+4. **Web:** el filtro de empresa de Usuarios (con "Todas las Empresas") solo se renderiza si `isSuperAdmin()`.
+5. **Test flaky:** `tests/test_public_trace.py` usaba milisegundos para el SKU y chocaba; ahora usa uuid.
+
+### Pruebas
+`python -m pytest tests -q` → **288 passed, 0 failed** (blacktest). `npx ng build` OK.
+
+---
+
 ## 0. Sesión actual (2026-12-02): PROMPT 11 — Tasas de devoluciones y garantías del asistente IA
 
 ### Acciones realizadas

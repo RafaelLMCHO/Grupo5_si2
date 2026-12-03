@@ -27,7 +27,7 @@ def login(client, tenant_slug, email, password):
 def _crear_unidad(db_session, setup_test_data, con_qr=True, con_evento=False):
     t1 = setup_test_data["tenant1"]
     u1 = setup_test_data["user1"]
-    suffix = int(time.time() * 1000)
+    suffix = uuid_lib.uuid4().hex[:12]
 
     cat = Categoria(nombrecategoria=f"Cat Trace {suffix}")
     db_session.add(cat)
