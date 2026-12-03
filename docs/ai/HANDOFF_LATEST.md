@@ -8,6 +8,20 @@
 
 ---
 
+## 00. REPECHAJE — P10 CU-043 web (transferencias)
+
+### Qué se hizo
+- **Archivos nuevos:** `models/transfer.model.ts`, `controllers/services/transfer.service.ts`, `controllers/pages/transfer-management.controller.ts`, `views/pages/transfer-management.view.html|css`. **Ruta propia `/transfers`** (guard: SuperAdministrador, AdministradorEmpresa, GestorVentasPostventa, Auditor) y botón "Transferencias (CU-043)" en el dashboard junto a Postventa. **Por qué no una pestaña de `post-sales`:** esa pantalla agrupa devoluciones y garantías con listas sin paginar y no la ve el Auditor; transferencias necesita paginación, filtros propios y acceso del Auditor (mismo criterio que P06).
+- **Pantalla:** listado paginado con filtros (estado, código/serie), badges por estado (pendiente ámbar, aceptada verde, rechazada/cancelada gris, vencida rojo claro) y fechas con hora; modal "Nueva transferencia en nombre del cliente" con `<app-unit-autocomplete>` que al elegir la unidad muestra el **propietario actual** (fila "actual" de `/units/{id}/owners`), nota opcional y, al crearla, **código en cuadro grande con botón Copiar** y fecha de vencimiento; errores del backend (robo, reparación, devolución, pendiente) mostrados tal cual en español; "Cancelar" en las pendientes; el Auditor no ve botones de escritura ni códigos. **Historial de propietarios** desde cada fila o desde un buscador de unidad: línea de tiempo con cliente, desde/hasta, origen (venta/transferencia) y `txhash` abreviado con Copiar. Tabla en tarjetas ≤640 px.
+- **Línea de tiempo:** `public-trace` y `traceability` muestran la etiqueta "🔁 Transferencia de propiedad" (método `etiquetaEvento`).
+- **Backend (cambio aditivo):** `GET /units/{id}/owners` ahora incluye `txhash` por fila (el de la transferencia que la originó) para no consultar cada transferencia por separado; test actualizado.
+
+### Pruebas
+- `npx ng build` OK (solo el aviso de presupuesto de CSS de 4 kB, como otras pantallas; el CSS pesa 6.3 kB, bajo el límite duro de 8 kB). Suite backend: **364 passed**.
+- **No se probó la pantalla en un navegador** (no hay navegador automatizable aquí) ni se hizo el recorrido manual con `ng serve`; queda pendiente. El flujo completo (crear, ver código, cancelar, crear otra, aceptar por API, historial) está cubierto por los 23 tests de P09 contra la API real.
+
+---
+
 ## 00. REPECHAJE — P09 CU-043 backend (transferencia de propiedad)
 
 ### Qué se hizo

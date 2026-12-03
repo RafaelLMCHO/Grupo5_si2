@@ -376,11 +376,16 @@ def historial_de_propietarios(
         items.append(dict(idpropietario=None, idcliente=venta.idcliente, desde=venta.fechaventa, hasta=None,
                           origen="venta", idventa=venta.idventa, idtransferencia=None))
     enmascarar = not ctx.es_gestor
+    hashes = dict(db.execute(
+        select(TransferenciaPropiedad.idtransferencia, TransferenciaPropiedad.txhash)
+        .where(TransferenciaPropiedad.idunidad == idunidad)
+    ).all())
     respuesta = []
     for i in items:
         actor = db.get(ActorCadena, i["idcliente"])
         nombre = actor.nombre if actor else None
         respuesta.append(PropietarioResponse(
-            **i, clientenombre=_enmascarar(nombre) if enmascarar else nombre, actual=i["hasta"] is None,
+            **i, txhash=hashes.get(i["idtransferencia"]), clientenombre=_enmascarar(nombre) if enmascarar else nombre,
+            actual=i["hasta"] is None,
         ))
     return PropietarioListResponse(idunidad=idunidad, total=len(respuesta), items=respuesta)

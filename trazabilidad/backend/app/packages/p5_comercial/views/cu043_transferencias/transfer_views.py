@@ -62,6 +62,7 @@ class PropietarioResponse(BaseModel):
     origen: str
     idventa: Optional[int] = None
     idtransferencia: Optional[int] = None
+    txhash: Optional[str] = None  # anclaje de la transferencia que originó esta fila
     actual: bool
 
 

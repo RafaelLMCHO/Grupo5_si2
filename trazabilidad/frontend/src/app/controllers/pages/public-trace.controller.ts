@@ -23,7 +23,8 @@ export class PublicTraceController implements OnInit {
 
   /** Etiqueta legible del tipo de evento (los tipos sin etiqueta propia se muestran tal cual). */
   etiquetaEvento(tipo: string): string {
-    return tipo === 'reparacion' ? '🛠️ Reparación' : tipo;
+    if (tipo === 'reparacion') return '🛠️ Reparación';
+    return tipo === 'transferencia' ? '🔁 Transferencia de propiedad' : tipo;
   }
   trace = signal<PublicTraceResponse | null>(null);
   certificate = signal<UnitCertificateResponse | null>(null);

@@ -29,6 +29,7 @@ import { ReportSuspicionController } from './controllers/pages/report-suspicion.
 import { SalesManagementController } from './controllers/pages/sales-management.controller';
 import { AfterSalesManagementController } from './controllers/pages/after-sales-management.controller';
 import { ScorecardController } from './controllers/pages/scorecard.controller';
+import { TransferManagementController } from './controllers/pages/transfer-management.controller';
 import { ReportingController } from './controllers/pages/reporting.controller';
 import { QuotasManagementController } from './controllers/pages/quotas-management.controller';
 import { BillingManagementController } from './controllers/pages/billing-management.controller';
@@ -73,6 +74,7 @@ export const routes: Routes = [
   { path: 'reports', component: ReportingController, canActivate: [authGuard, roleGuard(['AdministradorEmpresa', 'GestorOperaciones', 'GestorVentasPostventa', 'Auditor'])] },
   { path: 'quotas', component: QuotasManagementController, canActivate: [authGuard, roleGuard(['SuperAdministrador', 'AdministradorEmpresa', 'GestorOperaciones', 'GestorVentasPostventa', 'Auditor'])] },
   { path: 'scorecard', component: ScorecardController, canActivate: [authGuard, roleGuard(['SuperAdministrador', 'AdministradorEmpresa', 'GestorOperaciones', 'Auditor'])] },
+  { path: 'transfers', component: TransferManagementController, canActivate: [authGuard, roleGuard(['SuperAdministrador', 'AdministradorEmpresa', 'GestorVentasPostventa', 'Auditor'])] },
   { path: 'repairs', component: RepairManagementController, canActivate: [authGuard, roleGuard(['SuperAdministrador', 'AdministradorEmpresa', 'GestorOperaciones', 'GestorVentasPostventa', 'Auditor'])] },
   { path: 'stolen-devices', component: StolenDeviceManagementController, canActivate: [authGuard, roleGuard(['SuperAdministrador', 'AdministradorEmpresa', 'GestorOperaciones', 'GestorVentasPostventa', 'Auditor'])] },
   { path: 'billing', component: BillingManagementController, canActivate: [authGuard, roleGuard(['SuperAdministrador', 'AdministradorEmpresa'])] },

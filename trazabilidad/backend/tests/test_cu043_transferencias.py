@@ -113,6 +113,7 @@ def test_flujo_completo_y_historial_de_dos_propietarios(client, db_session, esce
     assert primero["idcliente"] == e["a"].idactor and primero["hasta"] is not None and primero["origen"] == "venta"
     assert segundo["idcliente"] == e["b"].idactor and segundo["hasta"] is None and segundo["actual"] is True
     assert segundo["origen"] == "transferencia" and segundo["idtransferencia"] == t["idtransferencia"]
+    assert segundo["txhash"] == data["txhash"] and primero["txhash"] is None
     assert dueno_actual_id(db_session, e["unidades"][0].idunidad) == e["b"].idactor
     # El cedente fue notificado
     assert db_session.execute(select(func.count()).select_from(Notificacion).where(

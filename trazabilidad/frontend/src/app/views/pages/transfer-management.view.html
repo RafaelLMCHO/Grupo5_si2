@@ -1,0 +1,187 @@
+<div class="tr-wrapper">
+  <header class="tr-nav">
+    <div class="brand">
+      <span class="logo-icon">🔁</span>
+      <span class="brand-name">Transferencia de Propiedad (CU-043)</span>
+    </div>
+    <div class="nav-actions">
+      <a routerLink="/dashboard" class="btn-secondary">Volver al Panel</a>
+      <button class="btn-secondary" (click)="abrirHistorialBuscador()">Historial de propietarios</button>
+      @if (canWrite()) {
+        <button class="btn-primary" (click)="openCreate()">+ Nueva transferencia</button>
+      }
+    </div>
+  </header>
+
+  <main class="tr-content">
+    @if (successMessage()) { <div class="alert-success">{{ successMessage() }}</div> }
+    @if (errorMessage()) { <div class="alert-error">{{ errorMessage() }}</div> }
+
+    <div class="info-banner">
+      El propietario genera un código de transferencia que <strong>vence a las 72 horas</strong>; el receptor lo ingresa en la
+      aplicación móvil para aceptarla. Al aceptar, el equipo cambia de dueño y se registra en la línea de tiempo.
+    </div>
+
+    <div class="filter-bar">
+      <div class="filter-inputs">
+        <input type="text" class="search-input" placeholder="Código o número de serie..."
+               [ngModel]="filtroBusqueda()" (ngModelChange)="filtroBusqueda.set($event)" (keyup.enter)="aplicarFiltros()" />
+        <select [ngModel]="filtroEstado()" (ngModelChange)="filtroEstado.set($event); aplicarFiltros()">
+          <option value="">-- Todos los estados --</option>
+          <option value="pendiente">Pendiente</option>
+          <option value="aceptada">Aceptada</option>
+          <option value="rechazada">Rechazada</option>
+          <option value="cancelada">Cancelada</option>
+          <option value="vencida">Vencida</option>
+        </select>
+        <button class="btn-secondary" (click)="aplicarFiltros()">Buscar</button>
+        <button class="btn-secondary" (click)="limpiarFiltros()">Limpiar</button>
+      </div>
+      @if (!hasError() && !isLoading()) {
+        <div class="total-count">Total: <strong>{{ total() }}</strong> transferencias</div>
+      }
+    </div>
+
+    <div class="grid-card">
+      @if (isLoading()) {
+        <div class="state-box">Cargando transferencias...</div>
+      } @else if (hasError()) {
+        <div class="state-box state-error">
+          No se pudo cargar la información.
+          <button class="btn-secondary" (click)="cargar()">Reintentar</button>
+        </div>
+      } @else {
+        <table class="data-table">
+          <thead>
+            <tr><th>Equipo</th><th>Cedente</th><th>Receptor</th><th>Código</th><th>Estado</th><th>Fechas</th><th>Acciones</th></tr>
+          </thead>
+          <tbody>
+            @for (t of transferencias(); track t.idtransferencia) {
+              <tr>
+                <td data-label="Equipo">
+                  <strong>{{ t.modelo || 'Equipo' }}</strong>
+                  <small class="muted">S/N: {{ t.numeroserie || '—' }}</small>
+                </td>
+                <td data-label="Cedente">{{ t.cedentenombre || '—' }}</td>
+                <td data-label="Receptor">{{ t.receptornombre || '—' }}</td>
+                <td data-label="Código">
+                  @if (t.codigo) {
+                    <span class="code-id">{{ t.codigo }}</span>
+                    @if (t.estado === 'pendiente') {
+                      <button class="btn-mini" (click)="copiar(t.codigo, 'Código copiado.')">Copiar</button>
+                    }
+                  } @else { <span class="muted">Oculto</span> }
+                </td>
+                <td data-label="Estado"><span class="estado-badge" [ngClass]="'estado-' + t.estado">{{ estadoLabel(t.estado) }}</span></td>
+                <td data-label="Fechas">
+                  <small class="muted">Solicitada: {{ fechaHora(t.fechasolicitud) }}</small>
+                  <small class="muted">Vence: {{ fechaHora(t.fechavencimiento) }}</small>
+                  @if (t.fecharespuesta) { <small class="muted">Respuesta: {{ fechaHora(t.fecharespuesta) }}</small> }
+                </td>
+                <td data-label="Acciones" class="actions">
+                  <button class="btn-mini" (click)="verHistorial(t.idunidad, (t.modelo || 'Equipo') + ' · S/N ' + (t.numeroserie || t.idunidad))">Historial</button>
+                  @if (canWrite() && t.estado === 'pendiente') {
+                    <button class="btn-mini btn-mini-danger" (click)="cancelar(t)">Cancelar</button>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr class="empty-row"><td colspan="7">No hay transferencias que coincidan con los filtros.</td></tr>
+            }
+          </tbody>
+        </table>
+        <app-pagination-bar
+          [total]="total()" [currentPage]="currentPage()" [pageSize]="pageSize()" itemLabel="transferencias"
+          (pageChange)="onPageChange($event)" (pageSizeChange)="onPageSizeChange($event)" />
+      }
+    </div>
+  </main>
+
+  @if (isCreateOpen()) {
+    <div class="modal-backdrop">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2>Nueva transferencia en nombre del cliente</h2>
+          <button class="btn-close" (click)="closeCreate()" aria-label="Cerrar">✕</button>
+        </div>
+        @if (creada(); as c) {
+          <p>Transferencia creada. Entregue este código al nuevo propietario:</p>
+          <div class="codigo-box">
+            <span class="codigo-grande">{{ c.codigo }}</span>
+            <button class="btn-primary" (click)="copiar(c.codigo || '', 'Código copiado.')">Copiar</button>
+          </div>
+          <p class="muted">Vence el <strong>{{ fechaHora(c.fechavencimiento) }}</strong>. Es de un solo uso.</p>
+          <div class="modal-footer"><button class="btn-secondary" (click)="closeCreate()">Cerrar</button></div>
+        } @else {
+          @if (createError()) { <div class="alert-error">{{ createError() }}</div> }
+          <div class="form-group">
+            <label>Unidad *</label>
+            <app-unit-autocomplete
+              [selectedUnitId]="idunidadSeleccionada()"
+              emptyLabel="Seleccione una unidad vendida"
+              placeholder="Buscar unidad por S/N o IMEI..."
+              (unitSelected)="onUnidadSeleccionada($event)">
+            </app-unit-autocomplete>
+          </div>
+          @if (duenoActual(); as d) {
+            <div class="aviso">Propietario actual: <strong>{{ d.clientenombre }}</strong> (desde {{ fechaHora(d.desde) }})</div>
+          }
+          @if (duenoAviso()) { <div class="aviso aviso-warn">{{ duenoAviso() }}</div> }
+          <div class="form-group">
+            <label>Nota (opcional)</label>
+            <input type="text" [(ngModel)]="nota" maxlength="200" placeholder="Ej. Reventa a un familiar" />
+          </div>
+          <div class="modal-footer">
+            <button class="btn-secondary" (click)="closeCreate()">Cancelar</button>
+            <button class="btn-primary" [disabled]="isSaving()" (click)="guardar()">{{ isSaving() ? 'Creando...' : 'Generar código' }}</button>
+          </div>
+        }
+      </div>
+    </div>
+  }
+
+  @if (historialAbierto()) {
+    <div class="modal-backdrop" (click)="cerrarHistorial()">
+      <div class="modal-card modal-wide" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <h2>Historial de propietarios</h2>
+          <button class="btn-close" (click)="cerrarHistorial()" aria-label="Cerrar">✕</button>
+        </div>
+        @if (!historialUnidad() && !historialLoading()) {
+          <div class="form-group">
+            <label>Buscar unidad</label>
+            <app-unit-autocomplete emptyLabel="Seleccione una unidad" placeholder="Buscar unidad por S/N o IMEI..."
+                                   (unitSelected)="onUnidadHistorial($event)"></app-unit-autocomplete>
+          </div>
+        } @else if (historialTitulo()) {
+          <p class="muted">{{ historialTitulo() }}</p>
+        }
+        @if (historialLoading()) {
+          <div class="state-box">Cargando historial...</div>
+        } @else if (historialError()) {
+          <div class="alert-error">{{ historialError() }}</div>
+        } @else if (historialUnidad() && !historial().length) {
+          <div class="state-box">Esta unidad aún no tiene propietarios registrados (no se ha vendido).</div>
+        } @else {
+          <ol class="timeline">
+            @for (p of historial(); track $index) {
+              <li [class.actual]="p.actual">
+                <div class="tl-head">
+                  <strong>{{ p.clientenombre || 'Cliente #' + p.idcliente }}</strong>
+                  @if (p.actual) { <span class="estado-badge estado-aceptada">Actual</span> }
+                  <span class="estado-badge estado-origen">{{ p.origen === 'venta' ? 'Venta' : 'Transferencia' }}</span>
+                </div>
+                <small class="muted">Desde {{ fechaHora(p.desde) }} · hasta {{ p.hasta ? fechaHora(p.hasta) : 'la fecha' }}</small>
+                @if (p.txhash) {
+                  <small class="muted">Anclada en blockchain: <span class="code-id">{{ abreviar(p.txhash) }}</span>
+                    <button class="btn-mini" (click)="copiar(p.txhash, 'Hash copiado.')">Copiar</button></small>
+                }
+              </li>
+            }
+          </ol>
+        }
+        <div class="modal-footer"><button class="btn-secondary" (click)="cerrarHistorial()">Cerrar</button></div>
+      </div>
+    </div>
+  }
+</div>
