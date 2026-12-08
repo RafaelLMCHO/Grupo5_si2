@@ -8,6 +8,15 @@
 
 ---
 
+## 00. REPECHAJE — P15 Datos de demo para CU-041 a CU-044
+
+- **`trazabilidad/backend/seed_repechaje_demo.py`:** portable (sin ids fijos), idempotente, reversible, `--dry-run` por defecto, transacción por empresa y candado para hosts remotos. Guía y pasos de nube en `docs/ai/RUNBOOK_DATOS_DEMO.md`.
+- **`tests/test_seed_repechaje_demo.py`** (8 pruebas): coherencia, idempotencia, renovación del código pendiente, `--revert` y candado remoto.
+- Probado en la base local nueva `blacktest_demo` (con los seeds existentes): dry-run, apply, segundo apply sin cambios, revert idéntico a la línea base (comparando el contenido de todas las tablas) y re-apply; endpoints reales de los 4 CU con usuarios demo. **La base quedó poblada.**
+- No se ejecutó nada contra Supabase/Railway.
+
+---
+
 ## 00. REPECHAJE — P14 Suite total y reporte final
 
 - Verificación completa en `docs/ai/REPORTE_FINAL_REPECHAJE.md`: base limpia (`alembic upgrade head` + `seed.py` + suite) **379 passed**; suite sobre `blacktest` 379 passed; migración con downgrade/upgrade OK; OpenAPI sin rutas ni campos eliminados (22 rutas nuevas, campos aditivos); `ng build` OK; `flutter analyze` sin problemas.
