@@ -53,6 +53,7 @@
 
 ## 2.1 Repechaje (CU-041 a CU-044)
 
+* **Reparación de la demo desplegada:** `trazabilidad/backend/repair_repechaje_demo.py` (dry-run/apply/revert, candado remoto); 4 pruebas nuevas en `tests/test_repair_repechaje_demo.py`.
 * **Dashboards (web):** `/reports` y el panel analítico se actualizan solos cada 30 s (`controllers/shared/auto-refresh.ts`); pruebas vitest `auto-refresh.spec.ts` y `reporting.controller.spec.ts` (`ng test`: 11 verdes).
 * **CU-044 (backend + web listos):** pantalla `/stolen-devices` y franja `alerta_robo` en `/trace/:uuid` y `/traceability`.
 * **CU-044 backend (P4):** `/api/v1/stolen-devices` (POST, GET, GET /check, GET /{id}, PATCH /{id}/resolve); bloqueo de venta vía `UnitAvailabilityService.assert_not_reported`; campo aditivo `alerta_robo` en `/trace/{term}`.

@@ -8,6 +8,15 @@
 
 ---
 
+## 00. REPECHAJE — Correcciones tras la verificación del despliegue
+
+- **Hallazgo sobre el prompt:** `seed_repechaje_cu041_cu044.py` (con `_hash_hex`) **no existe en el repositorio ni en ninguna rama**: los datos `OS-DEMO-*`/`TR0002A*` salieron de un script externo. El seed del repo (`seed_repechaje_demo.py`) nunca escribe hashes y deja dueño en las transferencias; se añadió una prueba de regresión que lo garantiza.
+- **`repair_repechaje_demo.py`** (nuevo): anula hashes falsos de `OS-DEMO-%` y transferencias de seed (`TR<4 dígitos>A|P…`, distinguidas de los códigos reales, que usan un alfabeto sin 0/1/I/O) y crea el propietario faltante (pendiente → cedente vigente; aceptada → cedente cerrado + receptor vigente). Dry-run por defecto, `--apply`, `--revert` con manifiesto, candado remoto (`ALLOW_REMOTE_SEED=1` + `--confirm-remote`). Probado en copia local (`blacktest_repair`): dry-run no guarda, apply, segundo apply sin cambios, revert restaura. Pruebas: `tests/test_repair_repechaje_demo.py` (4).
+- **Web:** «Plan y consumo» usa los nombres de Cuotas (`controllers/shared/quota-labels.ts`, reutilizado por `quotas-management.controller.ts`); Reparaciones y el historial de propietarios muestran «No anclado» cuando no hay hash.
+- Instrucciones para Rafael en `RUNBOOK_DATOS_DEMO.md`. No se ejecutó nada en Railway.
+
+---
+
 ## 00. REPECHAJE — Dashboards con actualización automática (prompt code dashboard, parte 1)
 
 - **`controllers/shared/auto-refresh.ts`** (nuevo): clase `AutoRefresh` con la constante única `AUTO_REFRESH_INTERVAL_MS = 30000`. Refresco silencioso (solo actualiza señales al llegar la respuesta), sin solapar consultas, pausado con la pestaña oculta y con refresco inmediato al volver, `destroy()` limpia temporizadores y suscripción, un 401 detiene el ciclo hasta `restart()`, etiqueta «Actualizado automáticamente hace Xs · hh:mm:ss» y aviso discreto si falla (conserva los últimos datos).

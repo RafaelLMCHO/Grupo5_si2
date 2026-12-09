@@ -94,3 +94,20 @@ Ejecutar **desde tu PC**, no desde la consola de Railway: el disco del contenedo
 - **Cambia datos históricos** (sección 3): otros reportes por cliente, proveedor o transportista mostrarán valores distintos.
 - El dry-run inserta y luego descarta: no deja filas, pero sí avanza las secuencias de ids.
 - `--revert` desactiva (no borra) los usuarios demo que ya iniciaron sesión, porque tienen registros en la bitácora. Si durante la demo se crean ventas o devoluciones sobre los clientes demo, el `--revert` de esa empresa puede fallar y quedar sin cambios.
+
+---
+
+## Reparación de la demo ya desplegada (`repair_repechaje_demo.py`)
+
+Corrige, solo en filas de demo marcadas (`OS-DEMO-%`, transferencias `TR<4 dígitos>A|P…`; las denuncias `DEN-<id>-%` solo se cuentan): (1) anula los `txhash`/`payloadhash` inventados (la UI muestra «No anclado») y (2) crea el propietario faltante de las transferencias pendientes/aceptadas. No toca otros datos. Es idempotente, `--dry-run` por defecto y guarda `repair_repechaje_manifest.json` (ignorado por git) para `--revert`.
+
+Instrucciones para Rafael (dueño de la base en Railway), desde `trazabilidad/backend`, con `DATABASE_URL` de la base desplegada en el entorno (no escribirla en archivos del repo):
+
+```bash
+export ALLOW_REMOTE_SEED=1
+python repair_repechaje_demo.py                          # 1) dry-run: muestra qué cambiaría y no guarda nada
+python repair_repechaje_demo.py --apply --confirm-remote # 2) aplica y guarda el manifiesto
+python repair_repechaje_demo.py --apply --confirm-remote # 3) (opcional) debe decir «Nada que cambiar»
+python repair_repechaje_demo.py --revert --confirm-remote # revertir: restaura hashes y quita/reabre propietarios
+```
+Sin `ALLOW_REMOTE_SEED=1` el script se niega en hosts no locales; sin `--confirm-remote` se niega a escribir. El manifiesto debe conservarse en la misma máquina para poder revertir.
