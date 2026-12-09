@@ -100,7 +100,7 @@
                     <tr><td>Plan</td><td class="num">{{ d.suscripcion.plan || '—' }}</td></tr>
                     <tr><td>Estado</td><td class="num">{{ d.suscripcion.estado || '—' }}</td></tr>
                     @for (item of entradas(d.suscripcion.consumomes); track item.clave) {
-                      <tr><td>{{ titulo(item.clave) }}</td><td class="num">{{ formatoNumero(item.valor) }}</td></tr>
+                      <tr><td>{{ concepto(item.clave) }}</td><td class="num">{{ formatoNumero(item.valor) }}</td></tr>
                     } @empty {
                       <tr><td colspan="2" class="ap-vacio">Sin consumo registrado</td></tr>
                     }

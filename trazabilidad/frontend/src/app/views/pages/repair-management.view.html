@@ -240,8 +240,10 @@
               ⛓️ Anclada en blockchain: <code [title]="o.txhash">{{ abreviar(o.txhash) }}</code>
               <button class="btn-copy-hash" type="button" (click)="copiarHash(o.txhash)">Copiar</button>
             </div>
-          } @else if (o.estado === 'entregado') {
-            <div class="blockchain-box pendiente">Anclaje en blockchain pendiente (hash local: <code>{{ abreviar(o.payloadhash || '—') }}</code>).</div>
+          } @else if (o.estado === 'entregado' && o.payloadhash) {
+            <div class="blockchain-box pendiente">No anclado · anclaje en blockchain pendiente (hash local: <code>{{ abreviar(o.payloadhash) }}</code>).</div>
+          } @else {
+            <div class="blockchain-box pendiente">No anclado</div>
           }
 
           <!-- Siguiente paso -->

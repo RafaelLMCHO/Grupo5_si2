@@ -16,6 +16,7 @@ import { tap } from 'rxjs';
 import { AnalyticsService } from '../services/analytics.service';
 import { AuthService } from '../services/auth.service';
 import { AutoRefresh } from '../shared/auto-refresh';
+import { conceptoConocido } from '../shared/quota-labels';
 import {
   AnalyticsDistribucionItem,
   AnalyticsKpi,
@@ -308,6 +309,11 @@ export class AnalyticsPanelController implements OnInit, OnChanges, OnDestroy {
   titulo(clave: string): string {
     const texto = (clave ?? '').replace(/[_-]+/g, ' ').trim();
     return texto ? texto.charAt(0).toUpperCase() + texto.slice(1) : '—';
+  }
+
+  /** Concepto de cuota con el mismo nombre legible que la pantalla Cuotas. */
+  concepto(clave: string): string {
+    return conceptoConocido(clave) ?? this.titulo(clave);
   }
 
   etiquetaEje(periodo: string): string {

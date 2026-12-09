@@ -7,6 +7,7 @@ import { TenantService } from '../services/tenant.service';
 import { AuthService } from '../services/auth.service';
 import { CuotaDetalle } from '../../models/sprint4.model';
 import { formatBoliviaDate } from '../shared/date-format';
+import { formatConcepto, formatRegla } from '../shared/quota-labels';
 
 @Component({
   selector: 'app-quotas-management',
@@ -75,21 +76,11 @@ export class QuotasManagementController implements OnInit {
   }
 
   formatConcepto(key: string): string {
-    const map: Record<string, string> = {
-      reportesgenerados: 'Reportes generados (este mes)',
-      unidadesregistradas: 'Unidades registradas (total)',
-      usuariosactivos: 'Usuarios activos (total)'
-    };
-    return map[key] || key;
+    return formatConcepto(key);
   }
 
   formatRegla(key: string): string {
-    const map: Record<string, string> = {
-      reportesgenerados: 'Conteo mensual del periodo en curso',
-      unidadesregistradas: 'Total acumulado de dispositivos del tenant',
-      usuariosactivos: 'Total de usuarios con cuenta activa'
-    };
-    return map[key] || '';
+    return formatRegla(key);
   }
 
   tenantLabel(idtenant: number): string {

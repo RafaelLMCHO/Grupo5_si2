@@ -175,6 +175,8 @@
                 @if (p.txhash) {
                   <small class="muted">Anclada en blockchain: <span class="code-id">{{ abreviar(p.txhash) }}</span>
                     <button class="btn-mini" (click)="copiar(p.txhash, 'Hash copiado.')">Copiar</button></small>
+                } @else if (p.origen === 'transferencia') {
+                  <small class="muted">No anclado</small>
                 }
               </li>
             }
