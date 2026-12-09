@@ -18,6 +18,7 @@
 - [x] **Repechaje P13 documento de actualización:** `docs/informes/repechaje/` (2 archivos); pruebas de interfaz en «Pendiente».
 - [x] **Repechaje P14 suite total:** todo verde; reporte en `docs/ai/REPORTE_FINAL_REPECHAJE.md`.
 - [x] **Repechaje P15 datos de demo:** script con apply/revert y runbook (local poblado en `blacktest_demo`).
+- [x] **Dashboard auto-actualizable (30 s)** en Reportes y panel analítico (`AutoRefresh`); pendiente: prueba en navegador, verificación del despliegue (A–I) y redespliegue en Vercel por Rafael.
 - [ ] **Siguiente (Beimar):** pruebas manuales de interfaz, migración y carga de demo en la nube (ver `RUNBOOK_DATOS_DEMO.md`) e integración en `Rafael`/`main`.
 - [ ] **Pendiente declarado:** carga de datos de demo para CU-041…044 y migración/despliegue en Supabase/Railway (aún no hecho).
 - [x] **Repechaje P06 CU-041 web:** pantalla web CU-041 (ruta /repairs) y etiqueta en la línea de tiempo (build OK).

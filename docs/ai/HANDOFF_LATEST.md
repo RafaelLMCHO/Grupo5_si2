@@ -8,6 +8,17 @@
 
 ---
 
+## 00. REPECHAJE — Dashboards con actualización automática (prompt code dashboard, parte 1)
+
+- **`controllers/shared/auto-refresh.ts`** (nuevo): clase `AutoRefresh` con la constante única `AUTO_REFRESH_INTERVAL_MS = 30000`. Refresco silencioso (solo actualiza señales al llegar la respuesta), sin solapar consultas, pausado con la pestaña oculta y con refresco inmediato al volver, `destroy()` limpia temporizadores y suscripción, un 401 detiene el ciclo hasta `restart()`, etiqueta «Actualizado automáticamente hace Xs · hh:mm:ss» y aviso discreto si falla (conserva los últimos datos).
+- **`reporting.controller.ts`** (+ vista): usa `forkJoin` (resumen, trazabilidad, dashboard) y la etiqueta junto a «Recargar». **`analytics-panel.controller.ts`** (+ vista/css): mismo mecanismo; «Recargar» y el cambio de empresa cancelan una consulta en curso y consultan de inmediato. Ambos observan `AuthService.token` (cambio de empresa del superadmin → refresco ya con el token nuevo).
+- **`dashboard.controller.ts`** no se modificó: no muestra cifras propias, aloja `<app-analytics-panel>`, que ya se actualiza.
+- Pruebas (vitest, `vi.useFakeTimers()` en lugar de `fakeAsync`, que requiere zone-testing): `auto-refresh.spec.ts` (8) y `reporting.controller.spec.ts` (2). `ng test` 11 verdes, `ng build` OK. Backend sin cambios.
+- **No realizado:** prueba en navegador con capturas y la verificación del sistema desplegado (partes A–I del prompt): requieren navegador, el despliegue de Rafael, el APK y credenciales que debe teclear el usuario. No se tocó la nube.
+- Para desplegar: pedir a Rafael que integre `repechaje-cus` en `Rafael` y vuelva a desplegar en Vercel (Railway sin cambios).
+
+---
+
 ## 00. REPECHAJE — P15 Datos de demo para CU-041 a CU-044
 
 - **`trazabilidad/backend/seed_repechaje_demo.py`:** portable (sin ids fijos), idempotente, reversible, `--dry-run` por defecto, transacción por empresa y candado para hosts remotos. Guía y pasos de nube en `docs/ai/RUNBOOK_DATOS_DEMO.md`.
