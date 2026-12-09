@@ -2,7 +2,7 @@
 
 > **Documento:** Snapshot Técnico y Contexto Operativo para Agentes de IA  
 > **Ubicación:** `docs/ai/CURRENT_STATE.md`  
-> **Última Actualización:** 2026-12-03 (Repechaje P14: verificación total; suite 379 passed también sobre base limpia, OpenAPI sin regresiones, build OK, flutter analyze limpio. Ver REPORTE_FINAL_REPECHAJE.md.)  
+> **Última Actualización:** 2026-12-03 (Repechaje P15: datos de demo CU-041 a CU-044 con `seed_repechaje_demo.py`, suite 387 passed. P14: verificación total; suite 379 passed también sobre base limpia, OpenAPI sin regresiones, build OK, flutter analyze limpio. Ver REPORTE_FINAL_REPECHAJE.md.)  
 > **Branch Principal:** `Rafael` (Repositorio `https://github.com/RafaelLMCHO/Grupo5_si2.git`)
 
 ---

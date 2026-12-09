@@ -12,3 +12,5 @@ ENV/
 .coverage
 htmlcov/
 *.log
+# Manifiesto del seed de demo (propio de cada base; no versionar)
+seed_repechaje_manifest.*
