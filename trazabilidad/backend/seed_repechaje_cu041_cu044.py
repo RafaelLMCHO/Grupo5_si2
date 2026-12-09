@@ -1,4 +1,5 @@
 """Seed idempotente y consistente para CU-041 (Reparaciones), CU-043 (Transferencias) y CU-044 (Robos).
+Puebla 20 registros por empresa demo en cada módulo sobre conjuntos disjuntos de unidades.
 
 Uso:
     python seed_repechaje_cu041_cu044.py --dry-run
@@ -26,6 +27,17 @@ from app.models import (
 )
 
 DEMO_TENANTS = (1, 2, 3, 4, 5, 7166, 7167, 7168)
+POR_EMPRESA = 20
+
+_FALLAS = [
+    ("Batería degradada (<78% capacidad)", "Reemplazo de batería original Apple y calibración", Decimal("89.00"), "Batería Original Apple Li-Ion", Decimal("65.00")),
+    ("Falla intermitente en módulo Face ID", "Reemplazo de sensor TrueDepth OEM", Decimal("0.00"), "Módulo Sensor TrueDepth OEM", Decimal("0.00")),
+    ("Puerto USB-C con falso contacto al cargar", "Limpieza y cambio de flex de carga", Decimal("45.00"), "Flex Puerto Carga USB-C", Decimal("25.00")),
+    ("Pantalla OLED con líneas verticales", "Cambio de módulo OLED original", Decimal("189.00"), "Módulo Pantalla OLED Original", Decimal("140.00")),
+    ("Altavoz auricular con audio distorsionado", "Sustitución de cápsula auricular", Decimal("55.00"), "Altavoz Auricular Apple", Decimal("30.00")),
+]
+_ESTADOS_OS = ("entregado", "en_reparacion", "recibido", "en_diagnostico", "listo")
+_LUGARES = ("Santa Cruz de la Sierra, Equipetrol", "La Paz, Zona Sur", "Cochabamba, Cala Cala", "Tarija, Centro")
 
 
 def _hash_hex(seed: str) -> str:
@@ -55,80 +67,46 @@ def run_seed(*, dry_run: bool = False) -> dict[str, int]:
                 select(ActorCadena).where(
                     ActorCadena.idtenant == tid,
                     ActorCadena.tipoactor == "CONSUMIDOR",
-                ).limit(2)
+                ).order_by(ActorCadena.idactor.asc())
             ).scalars().all()
             if not consumidores:
                 consumidores = db.execute(
-                    select(ActorCadena).where(ActorCadena.idtenant == tid).limit(2)
+                    select(ActorCadena).where(ActorCadena.idtenant == tid).limit(4)
                 ).scalars().all()
             if not consumidores:
                 continue
-            c1 = consumidores[0]
-            c2 = consumidores[1] if len(consumidores) > 1 else consumidores[0]
 
+            # 60 unidades vendidas por empresa: 0..19 (CU-041), 20..39 (CU-043), 40..59 (CU-044)
             unidades = db.execute(
                 select(UnidadProducto)
                 .where(UnidadProducto.idtenant == tid, UnidadProducto.estado == "vendido")
                 .order_by(UnidadProducto.idunidad.asc())
-                .limit(7)
+                .limit(POR_EMPRESA * 3)
             ).scalars().all()
-            if len(unidades) < 5:
+            if len(unidades) < POR_EMPRESA * 3:
                 continue
 
-            # --- 1. CU-041: 3 Órdenes de Servicio por tenant ---
-            specs_os = [
-                (
-                    f"OS-DEMO-{tid}-001",
-                    unidades[0],
-                    "entregado",
-                    "Batería degradada (<78% capacidad)",
-                    "Reemplazo de batería original Apple y calibración",
-                    Decimal("89.00"),
-                    False,
-                    "Batería Original Apple Li-Ion",
-                    Decimal("65.00"),
-                    ahora - timedelta(days=12),
-                    ahora - timedelta(days=9),
-                ),
-                (
-                    f"OS-DEMO-{tid}-002",
-                    unidades[1],
-                    "en_reparacion",
-                    "Falla intermitente en módulo Face ID",
-                    "Reemplazo de sensor TrueDepth en curso",
-                    Decimal("0.00"),
-                    True,
-                    "Módulo Sensor TrueDepth OEM",
-                    Decimal("0.00"),
-                    ahora - timedelta(days=3),
-                    None,
-                ),
-                (
-                    f"OS-DEMO-{tid}-003",
-                    unidades[2],
-                    "recibido",
-                    "Puerto USB-C con falso contacto al cargar",
-                    None,
-                    Decimal("45.00"),
-                    False,
-                    None,
-                    Decimal("0.00"),
-                    ahora - timedelta(days=1),
-                    None,
-                ),
-            ]
-            for (
-                cod, u, est, falla, diag, costo, gar, rep_desc, rep_costo, f_ing, f_ent
-            ) in specs_os:
-                existe = db.execute(
+            # --- 1. CU-041: 20 Órdenes de Servicio por tenant ---
+            for idx in range(POR_EMPRESA):
+                cod = f"OS-DEMO-{tid}-{idx + 1:03d}"
+                if db.execute(
                     select(OrdenServicio).where(
                         OrdenServicio.idtenant == tid, OrdenServicio.codigoorden == cod
                     )
-                ).scalar_one_or_none()
-                if existe:
+                ).scalar_one_or_none():
                     continue
+                u = unidades[idx]
+                c1 = consumidores[idx % len(consumidores)]
+                falla, diag, costo, rep_desc, rep_costo = _FALLAS[idx % len(_FALLAS)]
+                est = _ESTADOS_OS[idx % len(_ESTADOS_OS)]
+                gar = costo == Decimal("0.00")
+                f_ing = ahora - timedelta(days=2 + (idx % 20))
+                f_ent = f_ing + timedelta(days=2) if est == "entregado" else None
+                if f_ent and f_ent > ahora:
+                    f_ent = ahora - timedelta(hours=1)
+
                 resumen["ordenes_servicio"] += 1
-                if rep_desc:
+                if est != "recibido":
                     resumen["repuestos"] += 1
                 if not dry_run:
                     ph = _hash_hex(f"OS-{tid}-{cod}")
@@ -142,7 +120,7 @@ def run_seed(*, dry_run: bool = False) -> dict[str, int]:
                         fechaentrega=f_ent,
                         estado=est,
                         descripcionfalla=falla,
-                        diagnostico=diag,
+                        diagnostico=diag if est != "recibido" else None,
                         costousd=costo,
                         cubiertagarantia=gar,
                         txhash="0x" + ph,
@@ -153,136 +131,131 @@ def run_seed(*, dry_run: bool = False) -> dict[str, int]:
                     )
                     db.add(orden)
                     db.flush()
-                    if rep_desc:
+                    if est != "recibido":
                         db.add(OrdenServicioRepuesto(
                             idorden=orden.idorden,
                             descripcion=rep_desc,
-                            numeroserierepuesto=f"PART-{tid}-{cod[-3:]}",
+                            numeroserierepuesto=f"PART-{tid}-{idx + 1:03d}",
                             cantidad=1,
                             costounitariousd=rep_costo,
                         ))
 
-            # --- 2. CU-043: Transferencias de Propiedad e Historial ---
-            u_tr1 = unidades[3]
-            cod_tr1 = f"TR{tid:04d}A1"[:12]
-            if not db.execute(select(TransferenciaPropiedad).where(TransferenciaPropiedad.codigo == cod_tr1)).scalar_one_or_none():
+            # --- 2. CU-043: 20 Transferencias de Propiedad por tenant (10 aceptadas + 10 pendientes) ---
+            for idx in range(POR_EMPRESA):
+                u_tr = unidades[POR_EMPRESA + idx]
+                c1 = consumidores[idx % len(consumidores)]
+                c2 = consumidores[(idx + 1) % len(consumidores)]
+                es_aceptada = idx < 10
+                # Mantener compatibilidad con los 2 códigos previos (TR{tid:04d}A1 / P2)
+                if idx == 0:
+                    cod_tr = f"TR{tid:04d}A1"[:12]
+                elif idx == 10:
+                    cod_tr = f"TR{tid:04d}P2"[:12]
+                else:
+                    pref = "A" if es_aceptada else "P"
+                    cod_tr = f"TR{tid:04d}{pref}{idx + 1:02d}"[:12]
+
+                if db.execute(select(TransferenciaPropiedad).where(TransferenciaPropiedad.codigo == cod_tr)).scalar_one_or_none():
+                    continue
+
                 resumen["transferencias"] += 1
-                abierto = db.execute(
-                    select(PropietarioUnidad).where(
-                        PropietarioUnidad.idunidad == u_tr1.idunidad,
-                        PropietarioUnidad.hasta.is_(None),
-                    )
-                ).scalar_one_or_none()
-                if not abierto:
-                    resumen["propietarios"] += 1
-                resumen["propietarios"] += 1
-                if not dry_run:
-                    f_sol = ahora - timedelta(days=10)
-                    f_resp = ahora - timedelta(days=9)
-                    ph1 = _hash_hex(f"TR-{cod_tr1}")
-                    tr1 = TransferenciaPropiedad(
-                        idtenant=tid,
-                        idunidad=u_tr1.idunidad,
-                        idcedente=c1.idactor,
-                        idreceptor=c2.idactor,
-                        codigo=cod_tr1,
-                        estado="aceptada",
-                        fechasolicitud=f_sol,
-                        fechavencimiento=f_sol + timedelta(days=7),
-                        fecharespuesta=f_resp,
-                        nota="Transferencia verificada entre propietarios",
-                        txhash="0x" + ph1,
-                        payloadhash=ph1,
-                        idusuario=uid,
-                        creadoen=f_sol,
-                    )
-                    db.add(tr1)
-                    db.flush()
-                    if not abierto:
-                        abierto = PropietarioUnidad(
-                            idtenant=tid,
-                            idunidad=u_tr1.idunidad,
-                            idcliente=c1.idactor,
-                            desde=u_tr1.fechaventa or (f_sol - timedelta(days=20)),
-                            hasta=f_resp,
-                            origen="venta",
+                if es_aceptada:
+                    abierto = db.execute(
+                        select(PropietarioUnidad).where(
+                            PropietarioUnidad.idunidad == u_tr.idunidad,
+                            PropietarioUnidad.hasta.is_(None),
                         )
-                        db.add(abierto)
-                    else:
-                        abierto.hasta = f_resp
-                    db.flush()
-                    db.add(PropietarioUnidad(
-                        idtenant=tid,
-                        idunidad=u_tr1.idunidad,
-                        idcliente=c2.idactor,
-                        desde=f_resp,
-                        hasta=None,
-                        origen="transferencia",
-                        idtransferencia=tr1.idtransferencia,
-                    ))
+                    ).scalar_one_or_none()
+                    if not abierto:
+                        resumen["propietarios"] += 1
+                    resumen["propietarios"] += 1
+                    if not dry_run:
+                        f_sol = ahora - timedelta(days=5 + idx)
+                        f_resp = f_sol + timedelta(hours=12)
+                        ph_tr = _hash_hex(f"TR-{cod_tr}")
+                        tr = TransferenciaPropiedad(
+                            idtenant=tid,
+                            idunidad=u_tr.idunidad,
+                            idcedente=c1.idactor,
+                            idreceptor=c2.idactor,
+                            codigo=cod_tr,
+                            estado="aceptada",
+                            fechasolicitud=f_sol,
+                            fechavencimiento=f_sol + timedelta(days=7),
+                            fecharespuesta=f_resp,
+                            nota="Transferencia verificada entre propietarios",
+                            txhash="0x" + ph_tr,
+                            payloadhash=ph_tr,
+                            idusuario=uid,
+                            creadoen=f_sol,
+                        )
+                        db.add(tr)
+                        db.flush()
+                        if not abierto:
+                            db.add(PropietarioUnidad(
+                                idtenant=tid,
+                                idunidad=u_tr.idunidad,
+                                idcliente=c1.idactor,
+                                desde=u_tr.fechaventa or (f_sol - timedelta(days=20)),
+                                hasta=f_resp,
+                                origen="venta",
+                            ))
+                        else:
+                            abierto.hasta = f_resp
+                        db.flush()
+                        db.add(PropietarioUnidad(
+                            idtenant=tid,
+                            idunidad=u_tr.idunidad,
+                            idcliente=c2.idactor,
+                            desde=f_resp,
+                            hasta=None,
+                            origen="transferencia",
+                            idtransferencia=tr.idtransferencia,
+                        ))
+                else:
+                    if not dry_run:
+                        f_sol = ahora - timedelta(hours=6 + idx)
+                        db.add(TransferenciaPropiedad(
+                            idtenant=tid,
+                            idunidad=u_tr.idunidad,
+                            idcedente=c1.idactor,
+                            idreceptor=None,
+                            codigo=cod_tr,
+                            estado="pendiente",
+                            fechasolicitud=f_sol,
+                            fechavencimiento=ahora + timedelta(days=6),
+                            nota="Pendiente de aceptación por comprador",
+                            idusuario=uid,
+                            creadoen=f_sol,
+                        ))
 
-            u_tr2 = unidades[4]
-            cod_tr2 = f"TR{tid:04d}P2"[:12]
-            if not db.execute(select(TransferenciaPropiedad).where(TransferenciaPropiedad.codigo == cod_tr2)).scalar_one_or_none():
-                resumen["transferencias"] += 1
-                if not dry_run:
-                    f_sol2 = ahora - timedelta(days=1)
-                    db.add(TransferenciaPropiedad(
-                        idtenant=tid,
-                        idunidad=u_tr2.idunidad,
-                        idcedente=c1.idactor,
-                        idreceptor=None,
-                        codigo=cod_tr2,
-                        estado="pendiente",
-                        fechasolicitud=f_sol2,
-                        fechavencimiento=ahora + timedelta(days=6),
-                        nota="Pendiente de aceptación por comprador",
-                        idusuario=uid,
-                        creadoen=f_sol2,
-                    ))
-
-            # --- 3. CU-044: Reportes de Robo / Pérdida ---
-            u_rob1 = unidades[5] if len(unidades) > 5 else unidades[2]
-            den1 = f"DEN-{tid}-001"
-            if not db.execute(select(ReporteRobo).where(ReporteRobo.idtenant == tid, ReporteRobo.numerodenuncia == den1)).scalar_one_or_none():
+            # --- 3. CU-044: 20 Reportes de Robo / Pérdida por tenant (10 activos + 10 recuperados) ---
+            for idx in range(POR_EMPRESA):
+                u_rob = unidades[(POR_EMPRESA * 2) + idx]
+                den = f"DEN-{tid}-{idx + 1:03d}"
+                if db.execute(select(ReporteRobo).where(ReporteRobo.idtenant == tid, ReporteRobo.numerodenuncia == den)).scalar_one_or_none():
+                    continue
                 resumen["reportes_robo"] += 1
+                es_activo = idx < 10
                 if not dry_run:
+                    f_hecho = (ahora - timedelta(days=3 + idx)).date()
+                    f_rep = ahora - timedelta(days=2 + idx)
                     db.add(ReporteRobo(
                         idtenant=tid,
-                        idunidad=u_rob1.idunidad,
-                        imei=u_rob1.imei1,
-                        numeroserie=u_rob1.numeroserie,
-                        tipo="robo",
-                        estado="activo",
-                        fechahecho=(ahora - timedelta(days=5)).date(),
-                        lugar="Santa Cruz de la Sierra, Equipetrol",
-                        descripcion="Equipo reportado como robado; bloqueado para reventa.",
-                        numerodenuncia=den1,
+                        idunidad=u_rob.idunidad,
+                        imei=u_rob.imei1,
+                        numeroserie=u_rob.numeroserie,
+                        tipo="robo" if es_activo else "perdida",
+                        estado="activo" if es_activo else "recuperado",
+                        fechahecho=f_hecho,
+                        lugar=_LUGARES[idx % len(_LUGARES)],
+                        descripcion="Equipo reportado como robado; bloqueado para reventa." if es_activo else "Extravío temporal reportado por cliente.",
+                        numerodenuncia=den,
                         idusuarioreporta=uid,
-                        fechareporte=ahora - timedelta(days=4),
-                    ))
-
-            u_rob2 = unidades[6] if len(unidades) > 6 else unidades[1]
-            den2 = f"DEN-{tid}-002"
-            if not db.execute(select(ReporteRobo).where(ReporteRobo.idtenant == tid, ReporteRobo.numerodenuncia == den2)).scalar_one_or_none():
-                resumen["reportes_robo"] += 1
-                if not dry_run:
-                    db.add(ReporteRobo(
-                        idtenant=tid,
-                        idunidad=u_rob2.idunidad,
-                        imei=u_rob2.imei1,
-                        numeroserie=u_rob2.numeroserie,
-                        tipo="perdida",
-                        estado="recuperado",
-                        fechahecho=(ahora - timedelta(days=15)).date(),
-                        lugar="La Paz, Zona Sur",
-                        descripcion="Extravío temporal reportado por cliente.",
-                        numerodenuncia=den2,
-                        idusuarioreporta=uid,
-                        fechareporte=ahora - timedelta(days=14),
-                        fecharesolucion=ahora - timedelta(days=12),
-                        observacionresolucion="Dispositivo recuperado y validado con propietario.",
-                        idusuarioresuelve=uid,
+                        fechareporte=f_rep,
+                        fecharesolucion=None if es_activo else (f_rep + timedelta(days=1)),
+                        observacionresolucion=None if es_activo else "Dispositivo recuperado y validado con propietario.",
+                        idusuarioresuelve=None if es_activo else uid,
                     ))
 
         if dry_run:
@@ -298,7 +271,7 @@ def run_seed(*, dry_run: bool = False) -> dict[str, int]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Seed idempotente CU-041, CU-043 y CU-044")
+    parser = argparse.ArgumentParser(description="Seed idempotente CU-041, CU-043 y CU-044 (20 por empresa)")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--dry-run", action="store_true", help="Simula sin confirmar en DB")
     group.add_argument("--apply", action="store_true", help="Aplica en DB")
