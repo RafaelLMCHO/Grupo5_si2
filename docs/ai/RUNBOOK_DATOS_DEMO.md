@@ -99,7 +99,7 @@ Ejecutar **desde tu PC**, no desde la consola de Railway: el disco del contenedo
 
 ## Reparación de la demo ya desplegada (`repair_repechaje_demo.py`)
 
-Corrige, solo en filas de demo marcadas (`OS-DEMO-%`, transferencias `TR<4 dígitos>A|P…`; las denuncias `DEN-<id>-%` solo se cuentan): (1) anula los `txhash`/`payloadhash` inventados (la UI muestra «No anclado») y (2) crea el propietario faltante de las transferencias pendientes/aceptadas. No toca otros datos. Es idempotente, `--dry-run` por defecto y guarda `repair_repechaje_manifest.json` (ignorado por git) para `--revert`.
+Corrige los datos cargados por `seed_repechaje_cu041_cu044.py` (versión anterior, con hashes inventados; ya corregido en el repo). Probado contra una base generada con ese seed: por empresa 20 órdenes `OS-DEMO-<id>-NNN` + 10 transferencias aceptadas (`TR<id>A1`, `A02`…`A10`) pierden el hash falso (30 por empresa; las 10 pendientes `P2`, `P12`…`P20` nunca tuvieron hash) y las 10 pendientes reciben propietario vigente (cedente). Las 20 denuncias por empresa solo se cuentan. Actúa solo en filas de demo marcadas (`OS-DEMO-%`, transferencias `TR<4 dígitos>A|P…`; las denuncias `DEN-<id>-%` solo se cuentan): (1) anula los `txhash`/`payloadhash` inventados (la UI muestra «No anclado») y (2) crea el propietario faltante de las transferencias pendientes/aceptadas. No toca otros datos. Es idempotente, `--dry-run` por defecto y guarda `repair_repechaje_manifest.json` (ignorado por git) para `--revert`.
 
 Instrucciones para Rafael (dueño de la base en Railway), desde `trazabilidad/backend`, con `DATABASE_URL` de la base desplegada en el entorno (no escribirla en archivos del repo):
 
