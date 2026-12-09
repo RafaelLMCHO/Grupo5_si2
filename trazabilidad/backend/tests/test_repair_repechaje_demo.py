@@ -120,3 +120,38 @@ def test_el_seed_no_deja_hashes_ni_transferencias_sin_dueno(db_session):
             vigente = db.execute(select(PropietarioUnidad).where(
                 PropietarioUnidad.idunidad == x.idunidad, PropietarioUnidad.hasta.is_(None))).scalar_one()
             assert vigente.idcliente == (x.idreceptor if x.estado == "aceptada" else x.idcedente)
+
+
+def test_seed_cu041_cu044_sin_hashes_falsos_y_con_dueno(db_session, monkeypatch):
+    """seed_repechaje_cu041_cu044 (20 por empresa): sin hashes inventados y con propietario coherente."""
+    import seed_repechaje_cu041_cu044 as seed20
+    from tests.test_seed_repechaje_demo import _empresa_con_historia
+
+    db = db_session
+    tenant = _empresa_con_historia(db)
+    t = tenant.idtenant
+    monkeypatch.setattr(seed20, "DEMO_TENANTS", (t,))
+
+    class _SesionDePrueba:   # reutiliza la transacción de la prueba (sin commit real)
+        def __getattr__(self, nombre):
+            return getattr(db, nombre)
+
+        def commit(self):
+            db.flush()
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(seed20, "SessionLocal", lambda: _SesionDePrueba())
+    resumen = seed20.run_seed(dry_run=False)
+    assert resumen["ordenes_servicio"] == 20 and resumen["transferencias"] == 20
+
+    ordenes = db.execute(select(OrdenServicio).where(OrdenServicio.idtenant == t)).scalars().all()
+    assert len(ordenes) == 20 and all(o.txhash is None and o.payloadhash is None for o in ordenes)
+    transf = db.execute(select(TransferenciaPropiedad).where(TransferenciaPropiedad.idtenant == t)).scalars().all()
+    assert len(transf) == 20 and all(x.txhash is None and x.payloadhash is None for x in transf)
+    for x in transf:
+        vigente = db.execute(select(PropietarioUnidad).where(
+            PropietarioUnidad.idunidad == x.idunidad, PropietarioUnidad.hasta.is_(None))).scalar_one()
+        assert vigente.idcliente == (x.idreceptor if x.estado == "aceptada" else x.idcedente)
+    assert repair.reparar_empresa(db, t).vacio()   # el reparador no encuentra nada que corregir

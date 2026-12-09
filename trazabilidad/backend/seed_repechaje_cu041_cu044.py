@@ -1,5 +1,8 @@
 """Seed idempotente y consistente para CU-041 (Reparaciones), CU-043 (Transferencias) y CU-044 (Robos).
 Puebla 20 registros por empresa demo en cada módulo sobre conjuntos disjuntos de unidades.
+No escribe txhash/payloadhash (un hash inventado no existe en la cadena: la UI muestra «No anclado»)
+y deja a cada transferencia pendiente o aceptada con su propietario vigente/historial coherente.
+Para bases ya cargadas con la versión anterior: repair_repechaje_demo.py.
 
 Uso:
     python seed_repechaje_cu041_cu044.py --dry-run
@@ -8,7 +11,6 @@ Uso:
 from __future__ import annotations
 
 import argparse
-import hashlib
 from datetime import timedelta
 from decimal import Decimal
 from sqlalchemy import select
@@ -38,10 +40,6 @@ _FALLAS = [
 ]
 _ESTADOS_OS = ("entregado", "en_reparacion", "recibido", "en_diagnostico", "listo")
 _LUGARES = ("Santa Cruz de la Sierra, Equipetrol", "La Paz, Zona Sur", "Cochabamba, Cala Cala", "Tarija, Centro")
-
-
-def _hash_hex(seed: str) -> str:
-    return hashlib.sha256(seed.encode("utf-8")).hexdigest()
 
 
 def run_seed(*, dry_run: bool = False) -> dict[str, int]:
@@ -109,7 +107,6 @@ def run_seed(*, dry_run: bool = False) -> dict[str, int]:
                 if est != "recibido":
                     resumen["repuestos"] += 1
                 if not dry_run:
-                    ph = _hash_hex(f"OS-{tid}-{cod}")
                     orden = OrdenServicio(
                         idtenant=tid,
                         idunidad=u.idunidad,
@@ -123,8 +120,7 @@ def run_seed(*, dry_run: bool = False) -> dict[str, int]:
                         diagnostico=diag if est != "recibido" else None,
                         costousd=costo,
                         cubiertagarantia=gar,
-                        txhash="0x" + ph,
-                        payloadhash=ph,
+                        # Sin txhash/payloadhash: un hash inventado no existe en la cadena (queda «No anclado»)
                         idusuario=uid,
                         creadoen=f_ing,
                         actualizadoen=f_ent or f_ing,
@@ -159,6 +155,9 @@ def run_seed(*, dry_run: bool = False) -> dict[str, int]:
                     continue
 
                 resumen["transferencias"] += 1
+                if not es_aceptada and not db.execute(select(PropietarioUnidad.idpropietario).where(
+                        PropietarioUnidad.idunidad == u_tr.idunidad, PropietarioUnidad.hasta.is_(None))).first():
+                    resumen["propietarios"] += 1
                 if es_aceptada:
                     abierto = db.execute(
                         select(PropietarioUnidad).where(
@@ -172,7 +171,6 @@ def run_seed(*, dry_run: bool = False) -> dict[str, int]:
                     if not dry_run:
                         f_sol = ahora - timedelta(days=5 + idx)
                         f_resp = f_sol + timedelta(hours=12)
-                        ph_tr = _hash_hex(f"TR-{cod_tr}")
                         tr = TransferenciaPropiedad(
                             idtenant=tid,
                             idunidad=u_tr.idunidad,
@@ -184,8 +182,6 @@ def run_seed(*, dry_run: bool = False) -> dict[str, int]:
                             fechavencimiento=f_sol + timedelta(days=7),
                             fecharespuesta=f_resp,
                             nota="Transferencia verificada entre propietarios",
-                            txhash="0x" + ph_tr,
-                            payloadhash=ph_tr,
                             idusuario=uid,
                             creadoen=f_sol,
                         )
@@ -215,10 +211,30 @@ def run_seed(*, dry_run: bool = False) -> dict[str, int]:
                 else:
                     if not dry_run:
                         f_sol = ahora - timedelta(hours=6 + idx)
+                        # El cedente debe ser el propietario vigente de la unidad (si no hay, se crea)
+                        vigente = db.execute(
+                            select(PropietarioUnidad).where(
+                                PropietarioUnidad.idunidad == u_tr.idunidad,
+                                PropietarioUnidad.hasta.is_(None),
+                            )
+                        ).scalar_one_or_none()
+                        if vigente:
+                            cedente_id = vigente.idcliente
+                        else:
+                            cedente_id = c1.idactor
+                            db.add(PropietarioUnidad(
+                                idtenant=tid,
+                                idunidad=u_tr.idunidad,
+                                idcliente=cedente_id,
+                                desde=u_tr.fechaventa or (f_sol - timedelta(days=20)),
+                                hasta=None,
+                                origen="venta",
+                            ))
+                            db.flush()
                         db.add(TransferenciaPropiedad(
                             idtenant=tid,
                             idunidad=u_tr.idunidad,
-                            idcedente=c1.idactor,
+                            idcedente=cedente_id,
                             idreceptor=None,
                             codigo=cod_tr,
                             estado="pendiente",
