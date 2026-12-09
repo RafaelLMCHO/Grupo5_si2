@@ -40,3 +40,6 @@ input, select { background: #0f172a; color: #f8fafc; border: 1px solid #334155; 
 .modal-card { background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 1.5rem; width: min(480px, 92vw); display: flex; flex-direction: column; gap: .9rem; }
 .modal-card h3 { margin: 0 0 .3rem; color: #38bdf8; }
 .modal-actions { display: flex; justify-content: flex-end; gap: .75rem; margin-top: .5rem; }
+
+.auto-refresh-label { font-size: .75rem; color: #94a3b8; align-self: center; }
+.auto-refresh-aviso { font-size: .8rem; color: #fbbf24; margin: .25rem 0; }

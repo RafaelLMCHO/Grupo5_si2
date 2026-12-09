@@ -2,14 +2,20 @@ import {
   Component,
   Input,
   OnChanges,
+  OnDestroy,
   OnInit,
   SimpleChanges,
   computed,
+  effect,
   inject,
-  signal
+  signal,
+  untracked
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { tap } from 'rxjs';
 import { AnalyticsService } from '../services/analytics.service';
+import { AuthService } from '../services/auth.service';
+import { AutoRefresh } from '../shared/auto-refresh';
 import {
   AnalyticsDistribucionItem,
   AnalyticsKpi,
@@ -73,13 +79,52 @@ interface EntradaNumerica {
   templateUrl: '../../views/pages/analytics-panel.view.html',
   styleUrls: ['../../views/pages/analytics-panel.view.css']
 })
-export class AnalyticsPanelController implements OnInit, OnChanges {
+export class AnalyticsPanelController implements OnInit, OnChanges, OnDestroy {
   @Input() idtenant?: number;
   @Input() compact = false;
 
   private service = inject(AnalyticsService);
+  private auth = inject(AuthService);
   private inicializado = false;
   private ultimoTenant: number | undefined;
+
+  /** Actualización automática silenciosa cada 30 s (ver AutoRefresh). */
+  readonly refresh = new AutoRefresh({
+    load: () => this.service.getAnalytics(this.MESES, this.idtenant).pipe(
+      tap((respuesta) => {
+        // Las señales cambian solo cuando llega la respuesta; si falla se conservan los datos previos.
+        this.datos.set(respuesta);
+        const claves = (respuesta?.series ?? []).map((s) => s.clave);
+        if (!this.metricaActiva() || !claves.includes(this.metricaActiva()!)) {
+          this.metricaActiva.set(claves[0] ?? null);
+        }
+        this.errorMessage.set(null);
+        this.isLoading.set(false);
+      })
+    ),
+    onError: (error, silent) => {
+      this.isLoading.set(false);
+      if (silent) return; // ciclo automático: aviso discreto vía refresh.failed()
+      const e = error as { error?: { detail?: unknown } };
+      const detalle = e?.error?.detail;
+      const mensaje =
+        typeof detalle === 'string'
+          ? detalle
+          : detalle && typeof detalle === 'object' && 'mensaje' in detalle
+            ? String((detalle as { mensaje: unknown }).mensaje)
+            : 'No se pudo cargar el panel analítico.';
+      this.errorMessage.set(mensaje);
+      this.service.errorMessage.set(mensaje);
+    }
+  });
+
+  private firstToken = true;
+  private tokenWatcher = effect(() => {
+    const token = this.auth.token();
+    if (this.firstToken) { this.firstToken = false; return; }
+    // Cambio de empresa (superadmin) o reingreso: el ciclo usa el token nuevo y refresca ya.
+    if (token && this.inicializado) untracked(() => this.cargar());
+  });
 
   readonly MESES = 36;
   readonly tabs: readonly AnalyticsTab[] = [
@@ -165,6 +210,11 @@ export class AnalyticsPanelController implements OnInit, OnChanges {
     this.inicializado = true;
     this.ultimoTenant = this.idtenant;
     this.cargar();
+    this.refresh.start();
+  }
+
+  ngOnDestroy(): void {
+    this.refresh.destroy();
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -270,33 +320,13 @@ export class AnalyticsPanelController implements OnInit, OnChanges {
     return `${match[2]}/${anio.slice(2)}`;
   }
 
+  /** Consulta manual / por cambio de empresa: cancela una en curso y muestra «Cargando». */
   private cargar(): void {
     this.isLoading.set(true);
     this.errorMessage.set(null);
     this.service.clearError();
-
-    this.service.getAnalytics(this.MESES, this.idtenant).subscribe({
-      next: (respuesta) => {
-        this.datos.set(respuesta);
-        const claves = (respuesta?.series ?? []).map((s) => s.clave);
-        if (!this.metricaActiva() || !claves.includes(this.metricaActiva()!)) {
-          this.metricaActiva.set(claves[0] ?? null);
-        }
-      },
-      error: (error: unknown) => {
-        const e = error as { error?: { detail?: unknown } };
-        const detalle = e?.error?.detail;
-        const mensaje =
-          typeof detalle === 'string'
-            ? detalle
-            : detalle && typeof detalle === 'object' && 'mensaje' in detalle
-              ? String((detalle as { mensaje: unknown }).mensaje)
-              : 'No se pudo cargar el panel analítico.';
-        this.errorMessage.set(mensaje);
-        this.service.errorMessage.set(mensaje);
-      },
-      complete: () => this.isLoading.set(false)
-    });
+    this.refresh.stopped.set(false);
+    this.refresh.refreshNow({ manual: true, force: true });
   }
 
   private calcularGrafico(puntos: AnalyticsPunto[]): Grafico {

@@ -46,3 +46,5 @@
 .compacto .ap-cuerpo{padding:12px}
 @media(max-width:768px){.ap-dos-columnas{grid-template-columns:1fr}.ap-cuerpo{padding:12px}.ap-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.ap-kpi:nth-child(2n){border-right:0}.ap-celda{font-size:0}.ap-cadencia{gap:2px}}
 @media(max-width:390px){.ap-header{padding:12px}.ap-meta{flex-wrap:wrap}.ap-kpis{grid-template-columns:1fr}.ap-kpi{border-right:0;border-bottom:1px solid #262b33}.ap-kpi:last-child{border-bottom:0}.ap-tab{padding:10px 12px}}
+
+.ap-auto{font-size:11px;color:#9aa3af}.ap-aviso{padding:6px 16px;font-size:12px;color:#fbbf24}

@@ -13,6 +13,7 @@
         <span>{{ formatoFecha(d.periodo.desde) }} — {{ formatoFecha(d.periodo.hasta) }}</span>
         <span>{{ d.periodo.meses }} meses</span>
       }
+      @if (refresh.label()) { <span class="ap-auto">{{ refresh.label() }}</span> }
       <button type="button" class="ap-boton" (click)="recargar()" [disabled]="isLoading()">Recargar</button>
     </div>
   </header>
@@ -22,6 +23,10 @@
       <span>{{ error }}</span>
       <button type="button" class="ap-boton" (click)="recargar()">Reintentar</button>
     </div>
+  }
+
+  @if (refresh.failed() && !errorMessage()) {
+    <div class="ap-aviso" role="status">No se pudo actualizar automáticamente; se muestran los últimos datos.</div>
   }
 
   @if (isLoading() && !datos()) {

@@ -3,6 +3,7 @@
     <div class="brand"><span class="logo-icon">📊</span><span class="brand-name">Reportes y Dashboard (CU-035)</span></div>
     <div class="nav-actions">
       <a routerLink="/dashboard" class="btn-secondary">Volver al Panel</a>
+      @if (refresh.label()) { <span class="auto-refresh-label" aria-live="off">{{ refresh.label() }}</span> }
       <button class="btn-secondary" (click)="loadAll()">Recargar</button>
       <button class="btn-primary" (click)="downloadPdf()">⬇ Descargar PDF</button>
     </div>
@@ -12,6 +13,7 @@
     @if (successMessage()) { <div class="alert-success">{{ successMessage() }}</div> }
     @if (errorMessage()) { <div class="alert-error">{{ errorMessage() }}</div> }
     @if (isLoading()) { <p class="muted">Generando reportes…</p> }
+    @if (refresh.failed() && !errorMessage()) { <p class="auto-refresh-aviso" role="status">No se pudo actualizar automáticamente; se muestran los últimos datos.</p> }
 
     @if (resumen(); as r) {
       <h3>Resumen ejecutivo · Tenant {{ r.idtenant }}</h3>
